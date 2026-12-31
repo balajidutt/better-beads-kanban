@@ -207,6 +207,12 @@
 }
 
 /* Node status colors - TRANSLUCENT BACKGROUNDS */
+.node-bg {
+  fill: #90A4AE;
+  fill-opacity: 0.7;
+  stroke: #607D8B;
+}
+
 .node-bg.status-ready,
 .node-bg.status-open {
   fill: #FFD700;
@@ -226,6 +232,13 @@
   fill: #F44336;
   fill-opacity: 0.4;
   stroke: #D32F2F;
+  stroke-width: 2;
+}
+
+.node-bg.status-deferred {
+  fill: #B39DDB;
+  fill-opacity: 0.7;
+  stroke: #7E57C2;
   stroke-width: 2;
 }
 
@@ -414,6 +427,11 @@
 .legend-color-box.status-blocked {
   background-color: #F44336;
   border-color: #D32F2F;
+}
+
+.legend-color-box.status-deferred {
+  background-color: #B39DDB;
+  border-color: #7E57C2;
 }
 
 .legend-color-box.status-closed {

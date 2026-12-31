@@ -8,11 +8,13 @@ suite('Webview presentation', () => {
     const read = (...parts: string[]) => fs.readFileSync(path.join(root, ...parts), 'utf8');
     let boardJs: string;
     let stylesCss: string;
+    let graphCss: string;
     let pages: Array<[string, string]>;
 
     suiteSetup(() => {
         boardJs = read('src', 'webview', 'board.js');
         stylesCss = read('media', 'styles.css');
+        graphCss = read('media', 'graph-styles.css');
         pages = [
             ['src/webview.ts', read('src', 'webview.ts')],
             ['scripts/visual-test-server.js', read('scripts', 'visual-test-server.js')]
@@ -60,5 +62,14 @@ suite('Webview presentation', () => {
         assert.match(boardJs, /closest\('\.card \.copy-id'\)/);
         assert.match(boardJs, /setAttribute\('aria-label', `Issue \$\{card\.id\}: \$\{card\.title\}`\)/);
         assert.match(rule(stylesCss, '.card-id'), /overflow-wrap: anywhere/);
+    });
+
+    test('the graph colours deferred issues, lists them in the legend, and has a fill for any other status', () => {
+        assert.match(rule(graphCss, '.node-bg.status-deferred'), /fill: #/);
+        assert.match(rule(graphCss, '.legend-color-box.status-deferred'), /background-color: #/);
+        assert.match(rule(graphCss, '.node-bg'), /fill: #/);
+        for (const [name, html] of pages) {
+            assert.match(html, /legend-color-box status-deferred"><\/div>\s*<span class="legend-text">Deferred<\/span>/, name);
+        }
     });
 });

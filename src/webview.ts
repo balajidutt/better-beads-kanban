@@ -190,6 +190,10 @@ export function getWebviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri
                 <span class="legend-text">Blocked</span>
               </div>
               <div class="graph-legend-item">
+                <div class="legend-color-box status-deferred"></div>
+                <span class="legend-text">Deferred</span>
+              </div>
+              <div class="graph-legend-item">
                 <div class="legend-color-box status-closed"></div>
                 <span class="legend-text">Closed</span>
               </div>

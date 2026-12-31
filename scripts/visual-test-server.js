@@ -1232,6 +1232,7 @@ function generateHtml() {
 '              <div class="graph-legend-item"><div class="legend-color-box status-ready"></div><span class="legend-text">Ready</span></div>\n' +
 '              <div class="graph-legend-item"><div class="legend-color-box status-in_progress"></div><span class="legend-text">In Progress</span></div>\n' +
 '              <div class="graph-legend-item"><div class="legend-color-box status-blocked"></div><span class="legend-text">Blocked</span></div>\n' +
+'              <div class="graph-legend-item"><div class="legend-color-box status-deferred"></div><span class="legend-text">Deferred</span></div>\n' +
 '              <div class="graph-legend-item"><div class="legend-color-box status-closed"></div><span class="legend-text">Closed</span></div>\n' +
 '            </div>\n' +
 '            <div class="graph-legend-section">\n' +
