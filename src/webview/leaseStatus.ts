@@ -14,6 +14,13 @@ export interface LeaseState {
   expiresAt: string;
 }
 
+function formatRemaining(remainingMs: number): string {
+  const minutes = Math.ceil(remainingMs / 60000);
+  return minutes < 60
+    ? `${minutes}m`
+    : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`;
+}
+
 /** Lease state for an in-progress card, or null when it has no lease to show. */
 export function leaseState(card: LeaseLike, nowMs: number): LeaseState | null {
   if (card.status !== 'in_progress' || typeof card.lease_expires_at !== 'string') { return null; }
@@ -23,11 +30,14 @@ export function leaseState(card: LeaseLike, nowMs: number): LeaseState | null {
   if (remainingMs <= 0) {
     return { text: 'lease expired', expired: true, expiresAt: card.lease_expires_at };
   }
-  const minutes = Math.ceil(remainingMs / 60000);
-  const text = minutes < 60
-    ? `lease ${minutes}m`
-    : `lease ${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`;
-  return { text, expired: false, expiresAt: card.lease_expires_at };
+  return { text: `lease ${formatRemaining(remainingMs)}`, expired: false, expiresAt: card.lease_expires_at };
+}
+
+/** Hover text for an assignee shown without its lease, or null when there is no lease to show. */
+export function leaseTooltip(card: LeaseLike, nowMs: number): string | null {
+  const lease = leaseState(card, nowMs);
+  if (!lease) { return null; }
+  return lease.expired ? lease.text : `lease remaining: ${formatRemaining(Date.parse(lease.expiresAt) - nowMs)}`;
 }
 
 export interface AssigneeBadge {

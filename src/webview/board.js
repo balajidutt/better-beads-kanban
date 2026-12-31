@@ -4,7 +4,7 @@ import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine';
 import { GraphView } from './graph-view.js';
 import { buildRelationshipBadges } from './cardRelationships';
-import { assigneeBadge, leaseActionVisibility } from './leaseStatus';
+import { assigneeBadge, leaseActionVisibility, leaseTooltip } from './leaseStatus';
 import { installNewIssueShortcut } from './newIssueShortcut';
 import {
     nextFilterSelection,
@@ -97,6 +97,13 @@ function setupBoardEventDelegation() {
         cardEl.classList.add('selected');
         selectedCard = cardEl;
         cardEl.focus(); // Focus for keyboard navigation
+    });
+
+    // Set on hover rather than at render, so the time left is current when shown.
+    boardEl.addEventListener('pointerover', (e) => {
+        const badgeEl = e.target.closest('.badge-assignee');
+        const rowEl = badgeEl?.closest('.table-row, .tree-row');
+        if (rowEl) { setLeaseTitle(badgeEl, cardCache.get(rowEl.dataset.id)); }
     });
 
     // Handle double-click events on cards - open edit form
@@ -1018,6 +1025,11 @@ function statusToken(status) {
 /** The card's stored status for a compare-and-set move. */
 function storedStatusOf(id) {
     return statusToken(cardCache.get(id)?.status);
+}
+
+function setLeaseTitle(el, card) {
+    const text = card ? leaseTooltip(card, Date.now()) : null;
+    if (text) { el.setAttribute('title', text); } else { el.removeAttribute('title'); }
 }
 
 /** Lease countdowns change with time alone, so their badges are rewritten in place. */
@@ -3722,6 +3734,13 @@ async function openDetail(card) {
             e.preventDefault();
             saveDetail(true);
         };
+    }
+
+    const assigneeField = form.querySelector("#editAssignee")?.parentElement;
+    if (assigneeField) {
+        const showLease = () => setLeaseTitle(assigneeField, cardCache.get(card.id) ?? card);
+        showLease();
+        assigneeField.onpointerenter = showLease;
     }
 
     // Claim-lease actions (bd 1.3). bd refuses to touch another actor's claim itself.

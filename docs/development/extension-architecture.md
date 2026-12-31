@@ -117,6 +117,7 @@ On bd 1.3:
 - A close refused by bd's close policy (open children or a live blocker) shows bd's reason with an explicit "Close anyway" that retries with `--force`; the edit dialog shows it inside the dialog. Force is never sent without that click.
 - A drag sends the card's stored status as `--if-status`; exit 13 means the issue changed since the board loaded, and the board is re-sent.
 - Claim, release and lease extension run `bd update --claim`, `bd unclaim` and `bd heartbeat`; bd itself refuses another actor's claim. The "Beads: Reclaim Stale Claims" command runs `bd reclaim --older-than` after a modal confirmation.
+- Kanban assignee badges show the lease inline and are rewritten every 30 seconds. The table, tree and detail dialog show it only as an assignee tooltip, computed on hover by `leaseTooltip()`.
 - A date-only due or defer date is stored as local midnight in UTC, where bd 1.2.2 used midnight UTC.
 
 ### Columns, pagination and settings

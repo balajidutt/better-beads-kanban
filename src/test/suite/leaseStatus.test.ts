@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { assigneeBadge, leaseActionVisibility, leaseState } from '../../webview/leaseStatus';
+import { assigneeBadge, leaseActionVisibility, leaseState, leaseTooltip } from '../../webview/leaseStatus';
 import { loadFixture, SeededIds } from '../shared/bdFixtures';
 
 const NOW = Date.parse('2026-10-03T10:00:00Z');
@@ -55,6 +55,32 @@ suite('Assignee badge', () => {
         const card = { status: 'in_progress', assignee: 'bob', lease_expires_at: '2026-10-03T10:01:00Z' };
         assert.strictEqual(assigneeBadge(card, NOW).text, 'Assignee: bob · lease 1m');
         assert.strictEqual(assigneeBadge(card, NOW + 2 * 60000).text, 'Assignee: bob · lease expired');
+    });
+});
+
+suite('Lease tooltip', () => {
+    const claimed = (lease_expires_at: string) => ({ status: 'in_progress', assignee: 'bob', lease_expires_at });
+
+    test('a live lease reads as time remaining', () => {
+        assert.strictEqual(leaseTooltip(claimed('2026-10-03T10:04:00Z'), NOW), 'lease remaining: 4m');
+        assert.strictEqual(leaseTooltip(claimed('2026-10-03T11:20:00Z'), NOW), 'lease remaining: 1h 20m');
+        assert.strictEqual(leaseTooltip(claimed('2026-10-03T12:00:00Z'), NOW), 'lease remaining: 2h');
+    });
+
+    test('the last millisecond still has time remaining and the expiry instant does not', () => {
+        const card = claimed('2026-10-03T10:00:00.001Z');
+        assert.strictEqual(leaseTooltip(card, NOW), 'lease remaining: 1m');
+        assert.strictEqual(leaseTooltip(card, NOW + 1), 'lease expired');
+        assert.strictEqual(leaseTooltip(card, NOW + 60000), 'lease expired');
+    });
+
+    test('issues without a lease to show, including every bd 1.2.2 issue, have no tooltip', () => {
+        assert.strictEqual(leaseTooltip({ status: 'in_progress' }, NOW), null);
+        assert.strictEqual(leaseTooltip({ status: 'open', lease_expires_at: '2026-10-03T10:05:00Z' }, NOW), null);
+        assert.strictEqual(leaseTooltip({ status: 'in_progress', lease_expires_at: 'soon' }, NOW), null);
+        for (const issue of loadFixture<Array<Record<string, string>>>('1.2.2', 'list-all.json')) {
+            assert.strictEqual(leaseTooltip(issue, NOW), null, issue.id);
+        }
     });
 });
 
