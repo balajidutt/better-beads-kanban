@@ -26,4 +26,8 @@ suite('Webview presentation', () => {
         assert.doesNotMatch(toast, /background: (#|rgb)/);
         assert.match(rule(stylesCss, '.toast-btn'), /[^-]color: var\(--vscode-notificationLink-foreground/);
     });
+
+    test('high-contrast light uses light native controls', () => {
+        assert.match(stylesCss, /body\.vscode-light,\s*body\.vscode-high-contrast-light \{\s*color-scheme: light;/);
+    });
 });

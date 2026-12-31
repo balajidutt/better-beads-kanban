@@ -146,7 +146,8 @@
 
 /* color-scheme drives how the UA paints native widgets - checkboxes, select
    dropdowns, date pickers. It inherits, so setting it here reaches all of them.
-   VS Code puts vscode-light / vscode-dark / vscode-high-contrast on the body;
+   VS Code puts vscode-light / vscode-dark / vscode-high-contrast on the body,
+   and vscode-high-contrast-light beside the last in its light variant;
    dark is the default so a host that sets no class still gets dark widgets. */
 body {
     color-scheme: dark;
@@ -160,7 +161,8 @@ body {
     overflow: hidden;
 }
 
-body.vscode-light {
+body.vscode-light,
+body.vscode-high-contrast-light {
     color-scheme: light;
 }
 
