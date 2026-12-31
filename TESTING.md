@@ -472,11 +472,14 @@ folder: a disposable Beads workspace for mutation tests, or a scratch directory
 without a database for repository-discovery failure cases. Read-only inspection of
 a real backlog requires its own scope; it is not permission to seed or clean it.
 
-**`Add Folder to Workspace` keeps the extension host; `File > Open Folder`
-restarts it.** The output channel is the tell — a restart prints a second
-`[BeadsAdapter] Environment Versions` banner. This matters when testing how the
-extension reacts to the workspace changing: if the host restarted, you tested
-activation instead, and activation resolves correctly on its own.
+**`File > Open Folder` restarts the extension host, and so does `Add Folder to
+Workspace` in a single-folder window.** The output channel is the tell — each host
+start opens a fresh `Beads Kanban` channel holding a single `[BeadsAdapter] Environment
+Versions` banner, so after a restart the earlier lines are gone. VS Code documents the
+same restart whenever the first workspace folder changes. To test how the extension
+reacts to folders changing, start from a window that already has several folders, leave
+the first one alone, and check that the earlier lines are still there. If the host
+restarted, you tested activation instead, and activation resolves correctly on its own.
 
 **Board tabs belong to a folder's window state, and a new host restores them.**
 `File > Open Folder` reloads the window with the other folder's tabs, so the board
