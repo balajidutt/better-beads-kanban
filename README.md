@@ -71,6 +71,7 @@ Issue editing with all metadata fields, dependencies, and comments.
 **Visual Kanban Board**
 
 - Drag-and-drop cards between columns (Ready, In Progress, Blocked, Closed)
+- Every card shows its full issue ID; click it to copy
 - Auto-refresh when the underlying database changes
 - Incremental loading for large issue databases (10,000+ issues)
 

@@ -74,6 +74,13 @@ function setupBoardEventDelegation() {
 
     // Handle single click events on cards - highlight/select only
     boardEl.addEventListener('click', (e) => {
+        const copyEl = e.target.closest('.card .copy-id');
+        if (copyEl) {
+            post('issue.copyToClipboard', { text: copyEl.dataset.fullId });
+            toast(`Copied: ${copyEl.dataset.fullId}`);
+            return;
+        }
+
         // Find the closest .card element
         const cardEl = e.target.closest('.card');
         if (!cardEl) return;
@@ -94,6 +101,8 @@ function setupBoardEventDelegation() {
 
     // Handle double-click events on cards - open edit form
     boardEl.addEventListener('dblclick', (e) => {
+        if (e.target.closest('.card .copy-id')) return;
+
         // Find the closest .card element
         const cardEl = e.target.closest('.card');
         if (!cardEl) return;
@@ -1475,7 +1484,7 @@ function renderKanban() {
             // Accessibility: Make cards keyboard-navigable
             el.setAttribute('tabindex', '0');
             el.setAttribute('role', 'button');
-            el.setAttribute('aria-label', `Issue: ${escapeHtml(card.title)}`);
+            el.setAttribute('aria-label', `Issue ${card.id}: ${card.title}`);
 
             // Event listeners are now handled via event delegation on boardEl (see setupBoardEventDelegation)
             // This prevents memory leaks from re-attaching listeners on every render
@@ -1538,6 +1547,7 @@ function renderKanban() {
             // Apply DOMPurify to all innerHTML content for defense-in-depth
             const htmlContent = `
         ${parentHtml}
+        <div class="cardId"><span class="card-id copy-id" data-full-id="${escapeHtml(card.id)}" title="Click to copy: ${escapeHtml(card.id)}">${escapeHtml(card.id)}</span></div>
         <div class="cardTitle">${escapeHtml(card.title)}</div>
         <div class="badges">${badges.map(b => `<span class="badge ${sanitizeClassName(b.cls || '')}"${b.title ? ` title="${escapeHtml(b.title)}"` : ''}>${escapeHtml(b.text)}</span>`).join("")}</div>
       `;

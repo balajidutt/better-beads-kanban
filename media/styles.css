@@ -439,6 +439,24 @@ body.vscode-high-contrast-light {
     box-shadow: 0 0 8px rgba(0, 122, 204, 0.3);
 }
 
+.cardId {
+    margin-bottom: 2px;
+    line-height: 1.3;
+}
+
+.card-id {
+    font-family: monospace;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.card-id:hover {
+    color: var(--vscode-editor-foreground);
+    text-decoration: underline;
+}
+
 .cardTitle {
     font-weight: 600;
     margin-bottom: 6px;

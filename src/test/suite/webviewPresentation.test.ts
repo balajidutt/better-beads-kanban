@@ -54,4 +54,11 @@ suite('Webview presentation', () => {
         const body = boardJs.slice(start, boardJs.indexOf('\n}', start));
         assert.match(body, /setTimeout\(\(\) => \{[\s\S]*detDialog\.open \? dialogToastStatusEl : toastStatusEl/);
     });
+
+    test('each card shows its full escaped ID, copies it, and names it to screen readers', () => {
+        assert.match(boardJs, /<span class="card-id copy-id" data-full-id="\$\{escapeHtml\(card\.id\)\}"[^>]*>\$\{escapeHtml\(card\.id\)\}<\/span>/);
+        assert.match(boardJs, /closest\('\.card \.copy-id'\)/);
+        assert.match(boardJs, /setAttribute\('aria-label', `Issue \$\{card\.id\}: \$\{card\.title\}`\)/);
+        assert.match(rule(stylesCss, '.card-id'), /overflow-wrap: anywhere/);
+    });
 });
