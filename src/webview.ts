@@ -458,9 +458,11 @@ export function getWebviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri
         <div id="editFormFooter" class="form-footer"></div>
       </div>
     </form>
+    <div id="dialogToastStatus" class="visually-hidden" role="status"></div>
   </dialog>
 
   <div id="toast" class="toast hidden"></div>
+  <div id="toastStatus" class="visually-hidden" role="status"></div>
 
   <div id="loadingOverlay" class="loading-overlay hidden">
     <div class="loading-spinner"></div>

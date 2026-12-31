@@ -6,10 +6,17 @@ import * as path from 'path';
 suite('Webview presentation', () => {
     const root = path.resolve(__dirname, '..', '..', '..');
     const read = (...parts: string[]) => fs.readFileSync(path.join(root, ...parts), 'utf8');
+    let boardJs: string;
     let stylesCss: string;
+    let pages: Array<[string, string]>;
 
     suiteSetup(() => {
+        boardJs = read('src', 'webview', 'board.js');
         stylesCss = read('media', 'styles.css');
+        pages = [
+            ['src/webview.ts', read('src', 'webview.ts')],
+            ['scripts/visual-test-server.js', read('scripts', 'visual-test-server.js')]
+        ];
     });
 
     const rule = (css: string, selector: string) => {
@@ -29,5 +36,22 @@ suite('Webview presentation', () => {
 
     test('high-contrast light uses light native controls', () => {
         assert.match(stylesCss, /body\.vscode-light,\s*body\.vscode-high-contrast-light \{\s*color-scheme: light;/);
+    });
+
+    test('a toast can be announced from the page and from inside the modal dialog', () => {
+        for (const [name, html] of pages) {
+            const dialogEnd = html.indexOf('</dialog>', html.indexOf('id="detailDialog"'));
+            const inDialog = html.match(/<div id="dialogToastStatus" class="visually-hidden" role="status"><\/div>/);
+            const inPage = html.match(/<div id="toastStatus" class="visually-hidden" role="status"><\/div>/);
+            assert.ok(inDialog?.index && inDialog.index < dialogEnd, `${name}: dialog status region`);
+            assert.ok(inPage?.index && inPage.index > dialogEnd, `${name}: page status region`);
+        }
+        assert.doesNotMatch(rule(stylesCss, '.visually-hidden'), /display: none|visibility: hidden/);
+    });
+
+    test('the announcer is chosen when the message is written, not when the toast is raised', () => {
+        const start = boardJs.indexOf('function announceToast(');
+        const body = boardJs.slice(start, boardJs.indexOf('\n}', start));
+        assert.match(body, /setTimeout\(\(\) => \{[\s\S]*detDialog\.open \? dialogToastStatusEl : toastStatusEl/);
     });
 });

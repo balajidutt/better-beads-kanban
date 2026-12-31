@@ -35,6 +35,8 @@ const refreshBtn = document.getElementById("refreshBtn");
 const newBtn = document.getElementById("newBtn");
 const repoMenuBtn = document.getElementById("repoMenuBtn");
 const toastEl = document.getElementById("toast");
+const toastStatusEl = document.getElementById("toastStatus");
+const dialogToastStatusEl = document.getElementById("dialogToastStatus");
 
 const detDialog = document.getElementById("detailDialog");
 const detTitle = document.getElementById("detTitle");
@@ -334,6 +336,7 @@ let creationPermissionsInitialized = false;
 let bdCapabilities = { leases: false };
 let detailDirty = false;
 let toastHideTimer = null;
+let toastAnnounceTimer = null;
 let openDetailGeneration = 0;
 function markDetailDirty() { detailDirty = true; }
 
@@ -947,6 +950,22 @@ function toIsoFromLocalInput(value) {
     return date.toISOString();
 }
 
+/**
+ * Screen readers only announce a status region that is already rendered and not
+ * inert, and an open modal dialog makes the rest of the page inert. The region is
+ * picked after a delay because a save closes the dialog right after its toast.
+ */
+function announceToast(msg) {
+    clearTimeout(toastAnnounceTimer);
+    toastStatusEl.textContent = "";
+    dialogToastStatusEl.textContent = "";
+    if (!msg) { return; }
+    toastAnnounceTimer = setTimeout(() => {
+        const region = detDialog.open ? dialogToastStatusEl : toastStatusEl;
+        region.textContent = msg;
+    }, 150);
+}
+
 function toast(msg, actionName, actionCb, kind) {
     clearTimeout(toastHideTimer);
     toastEl.replaceChildren();
@@ -954,6 +973,7 @@ function toast(msg, actionName, actionCb, kind) {
     const span = document.createElement("span");
     span.textContent = msg;
     toastEl.appendChild(span);
+    announceToast(msg);
 
     if (actionName && actionCb) {
         const btn = document.createElement("button");
@@ -975,6 +995,7 @@ function toast(msg, actionName, actionCb, kind) {
             toastHideTimer = setTimeout(hideToast, 1000);
         } else {
             toastEl.classList.add("hidden");
+            announceToast("");
         }
     };
     toastHideTimer = setTimeout(hideToast, 5000);

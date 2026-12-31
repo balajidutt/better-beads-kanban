@@ -600,6 +600,17 @@ body.vscode-high-contrast-light {
     display: none;
 }
 
+/* Off-screen rather than display: none, which would stop screen readers announcing it. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 .toast.toast-info {
     border-left: 4px solid var(--vscode-notificationsInfoIcon-foreground, var(--vscode-contrastBorder, #3794ff));
 }

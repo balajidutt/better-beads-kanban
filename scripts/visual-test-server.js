@@ -1427,9 +1427,11 @@ function generateHtml() {
 '        <div id="editFormFooter" class="form-footer"></div>\n' +
 '      </div>\n' +
 '    </form>\n' +
+'    <div id="dialogToastStatus" class="visually-hidden" role="status"></div>\n' +
 '  </dialog>\n' +
 '\n' +
 '  <div id="toast" class="toast hidden"></div>\n' +
+'  <div id="toastStatus" class="visually-hidden" role="status"></div>\n' +
 '\n' +
 '  <div id="loadingOverlay" class="loading-overlay hidden">\n' +
 '    <div class="loading-spinner"></div>\n' +
