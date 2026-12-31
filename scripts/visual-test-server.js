@@ -8,13 +8,14 @@
  * this bypasses Electron entirely and runs in stock Chrome.
  *
  * Usage:
- *   node scripts/visual-test-server.js [--port=3333] [--debug-port=9222] [--no-chrome] [--theme=dark|light]
+ *   node scripts/visual-test-server.js [--port=3333] [--debug-port=9222] [--no-chrome] [--theme=dark|light|hc-dark|hc-light]
  *
  * Options:
  *   --port=NNNN        HTTP server port (default: 3333)
  *   --debug-port=NNNN  Chrome remote debugging port (default: 9222)
  *   --no-chrome         Don't auto-launch Chrome (just start the HTTP server)
- *   --theme=dark|light  VS Code color theme to simulate (default: dark)
+ *   --theme=dark|light|hc-dark|hc-light
+ *                       VS Code color theme to simulate (default: dark)
  *   --rebuild           Force rebuild webview bundle before serving
  *   --dataset=test|showcase
  *                       test (default) keeps the adversarial title fixtures;
@@ -99,6 +100,17 @@ const HTTP_PORT = parseInt(getArg('port', '3333'), 10);
 const DEBUG_PORT = parseInt(getArg('debug-port', '9222'), 10);
 const NO_CHROME = hasFlag('no-chrome');
 const THEME = getArg('theme', 'dark');
+// VS Code puts both high-contrast classes on the body in its light high-contrast theme.
+const THEME_BODY_CLASSES = {
+  dark: 'vscode-dark',
+  light: 'vscode-light',
+  'hc-dark': 'vscode-high-contrast',
+  'hc-light': 'vscode-high-contrast vscode-high-contrast-light'
+};
+if (!Object.hasOwn(THEME_BODY_CLASSES, THEME)) {
+  console.error('Unknown --theme=' + THEME + '. Use one of: ' + Object.keys(THEME_BODY_CLASSES).join(', '));
+  process.exit(1);
+}
 const REBUILD = hasFlag('rebuild');
 const DATASET = getArg('dataset', 'test');
 
@@ -888,6 +900,100 @@ function getBoardData() {
  * The webview's styles.css uses these variables for theming.
  */
 function getThemeCss(theme) {
+  if (theme === 'hc-dark') {
+    return [
+      ':root {',
+      '  --vscode-contrastBorder: #6fc3df;',
+      '  --vscode-contrastActiveBorder: #f38518;',
+      '  --vscode-editor-background: #000000;',
+      '  --vscode-editor-foreground: #ffffff;',
+      '  --vscode-sideBar-background: #000000;',
+      '  --vscode-input-background: #000000;',
+      '  --vscode-input-foreground: #ffffff;',
+      '  --vscode-input-border: #6fc3df;',
+      '  --vscode-input-placeholderForeground: rgba(255, 255, 255, 0.7);',
+      '  --vscode-focusBorder: #f38518;',
+      '  --vscode-button-background: #000000;',
+      '  --vscode-button-foreground: #ffffff;',
+      '  --vscode-button-border: #6fc3df;',
+      '  --vscode-button-hoverBackground: #000000;',
+      '  --vscode-button-secondaryBackground: #000000;',
+      '  --vscode-button-secondaryForeground: #ffffff;',
+      '  --vscode-button-secondaryHoverBackground: #000000;',
+      '  --vscode-badge-background: #000000;',
+      '  --vscode-badge-foreground: #ffffff;',
+      '  --vscode-list-hoverBackground: rgba(255, 255, 255, 0.1);',
+      '  --vscode-list-activeSelectionBackground: #000000;',
+      '  --vscode-list-activeSelectionForeground: #ffffff;',
+      '  --vscode-textLink-foreground: #21a6ff;',
+      '  --vscode-foreground: #ffffff;',
+      '  --vscode-descriptionForeground: rgba(255, 255, 255, 0.7);',
+      '  --vscode-errorForeground: #f48771;',
+      '  --vscode-widget-border: #6fc3df;',
+      '  --vscode-dropdown-background: #000000;',
+      '  --vscode-dropdown-foreground: #ffffff;',
+      '  --vscode-dropdown-border: #6fc3df;',
+      '  --vscode-checkbox-background: #000000;',
+      '  --vscode-checkbox-border: #6fc3df;',
+      '  --vscode-checkbox-foreground: #ffffff;',
+      '  --vscode-panel-border: #6fc3df;',
+      '  --vscode-editorWidget-background: #0c141f;',
+      '  --vscode-editorWidget-foreground: #ffffff;',
+      '  --vscode-notifications-background: #0c141f;',
+      '  --vscode-notificationToast-border: #6fc3df;',
+      '  --vscode-notificationLink-foreground: #21a6ff;',
+      '  --vscode-notificationsInfoIcon-foreground: #3794ff;',
+      '}'
+    ].join('\n');
+  }
+
+  if (theme === 'hc-light') {
+    return [
+      ':root {',
+      '  --vscode-contrastBorder: #0f4a85;',
+      '  --vscode-contrastActiveBorder: #006bbd;',
+      '  --vscode-editor-background: #ffffff;',
+      '  --vscode-editor-foreground: #292929;',
+      '  --vscode-sideBar-background: #ffffff;',
+      '  --vscode-input-background: #ffffff;',
+      '  --vscode-input-foreground: #292929;',
+      '  --vscode-input-border: #0f4a85;',
+      '  --vscode-input-placeholderForeground: rgba(41, 41, 41, 0.7);',
+      '  --vscode-focusBorder: #006bbd;',
+      '  --vscode-button-background: #0f4a85;',
+      '  --vscode-button-foreground: #ffffff;',
+      '  --vscode-button-border: #0f4a85;',
+      '  --vscode-button-hoverBackground: #0f4a85;',
+      '  --vscode-button-secondaryBackground: #ffffff;',
+      '  --vscode-button-secondaryForeground: #292929;',
+      '  --vscode-button-secondaryHoverBackground: #ffffff;',
+      '  --vscode-badge-background: #0f4a85;',
+      '  --vscode-badge-foreground: #ffffff;',
+      '  --vscode-list-hoverBackground: rgba(15, 74, 133, 0.1);',
+      '  --vscode-list-activeSelectionBackground: rgba(15, 74, 133, 0.1);',
+      '  --vscode-list-activeSelectionForeground: #292929;',
+      '  --vscode-textLink-foreground: #0f4a85;',
+      '  --vscode-foreground: #292929;',
+      '  --vscode-descriptionForeground: rgba(41, 41, 41, 0.7);',
+      '  --vscode-errorForeground: #b5200d;',
+      '  --vscode-widget-border: #0f4a85;',
+      '  --vscode-dropdown-background: #ffffff;',
+      '  --vscode-dropdown-foreground: #292929;',
+      '  --vscode-dropdown-border: #0f4a85;',
+      '  --vscode-checkbox-background: #ffffff;',
+      '  --vscode-checkbox-border: #0f4a85;',
+      '  --vscode-checkbox-foreground: #292929;',
+      '  --vscode-panel-border: #0f4a85;',
+      '  --vscode-editorWidget-background: #ffffff;',
+      '  --vscode-editorWidget-foreground: #292929;',
+      '  --vscode-notifications-background: #ffffff;',
+      '  --vscode-notificationToast-border: #0f4a85;',
+      '  --vscode-notificationLink-foreground: #0f4a85;',
+      '  --vscode-notificationsInfoIcon-foreground: #1a85ff;',
+      '}'
+    ].join('\n');
+  }
+
   if (theme === 'light') {
     return [
       ':root {',
@@ -927,6 +1033,11 @@ function getThemeCss(theme) {
       '  --vscode-textBlockQuote-background: #f2f2f2;',
       '  --vscode-textBlockQuote-border: #0078d4;',
       '  --vscode-panel-border: #e5e5e5;',
+      '  --vscode-editorWidget-background: #f3f3f3;',
+      '  --vscode-editorWidget-foreground: #616161;',
+      '  --vscode-notifications-background: #f3f3f3;',
+      '  --vscode-notificationLink-foreground: #006ab1;',
+      '  --vscode-notificationsInfoIcon-foreground: #1a85ff;',
       '}',
       'body { color-scheme: light; }'
     ].join('\n');
@@ -971,6 +1082,11 @@ function getThemeCss(theme) {
     '  --vscode-textBlockQuote-background: #2b2b2b;',
     '  --vscode-textBlockQuote-border: #007acc;',
     '  --vscode-panel-border: #2b2b2b;',
+    '  --vscode-editorWidget-background: #252526;',
+    '  --vscode-editorWidget-foreground: #cccccc;',
+    '  --vscode-notifications-background: #252526;',
+    '  --vscode-notificationLink-foreground: #3794ff;',
+    '  --vscode-notificationsInfoIcon-foreground: #3794ff;',
     '}',
     'body { color-scheme: dark; }'
   ].join('\n');
@@ -1026,7 +1142,7 @@ function generateHtml() {
 '    }\n' +
 '  </style>\n' +
 '</head>\n' +
-`<body class="vscode-${THEME === 'light' ? 'light' : 'dark'}">\n` +
+`<body class="${THEME_BODY_CLASSES[THEME]}">\n` +
 '  <header class="topbar">\n' +
 '    <div class="title">\n' +
 '      <span class="title-text">Better Beads Kanban</span>\n' +
@@ -1892,7 +2008,7 @@ async function main() {
   console.log('  Or add to Claude Code:');
   console.log('    claude mcp add chrome-devtools -- npx @anthropic-ai/chrome-devtools-mcp@latest --port=' + DEBUG_PORT);
   console.log('');
-  console.log('  Theme options: --theme=dark (default) or --theme=light');
+  console.log('  Theme options: --theme=dark (default), light, hc-dark or hc-light');
   console.log('');
   console.log('  Message log available in browser console as _mockMessageLog');
   console.log('');

@@ -568,9 +568,11 @@ body.vscode-light {
     left: 14px;
     right: 14px;
     padding: 10px 12px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--vscode-notificationToast-border, var(--vscode-contrastBorder, var(--border)));
     border-radius: 10px;
-    background: rgba(0, 0, 0, 0.85);
+    background: var(--vscode-notifications-background, var(--vscode-editorWidget-background, var(--vscode-editor-background)));
+    color: var(--vscode-notifications-foreground, var(--vscode-editorWidget-foreground, var(--vscode-editor-foreground)));
+    box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -580,8 +582,8 @@ body.vscode-light {
 
 .toast-btn {
     background: transparent;
-    border: 1px solid var(--border);
-    color: #4daafc;
+    border: 1px solid var(--vscode-contrastBorder, var(--border));
+    color: var(--vscode-notificationLink-foreground, var(--vscode-textLink-foreground, #4daafc));
     padding: 2px 8px;
     border-radius: 4px;
     cursor: pointer;
