@@ -64,14 +64,22 @@ export interface FullCard extends EnrichedCard {
   children?: DependencyInfo[];
   blocks?: DependencyInfo[];
   blocked_by?: DependencyInfo[];
+  /** Link directions for which bd counted more links than it returned. */
+  incomplete_links?: LinkDirection[];
   comments?: Comment[];
 }
+
+export type LinkDirection = 'dependencies' | 'dependents';
 
 export interface DependencyInfo {
   id: string;
   title: string;
   created_at?: string;
   created_by?: string;
+  /** Stored status; absent when bd did not report one. */
+  status?: string;
+  /** Unresolved direct blockers of this related issue; absent means unknown, never zero. */
+  direct_blockers?: number;
 }
 
 export interface Comment {

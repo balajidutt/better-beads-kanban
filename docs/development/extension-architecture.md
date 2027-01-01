@@ -108,6 +108,19 @@ Important fields include opaque `id`, `title`, `description`, `status` (includin
 
 `bd ready` is the readiness authority. The minimal board and the detail view take `is_ready` from it: an issue is ready when it is `open` and `bd ready` lists it. `bd list --json` has blocking edges but no blocker counts, so the shared mappers' own `is_ready` is only a fallback for when `bd ready` fails, and the user is warned once when that happens. Do not extend the mappers into a competing readiness algorithm.
 
+### Related issues in the detail view
+
+`bd show` returns each related issue's stored status, which the mapper keeps in `DependencyInfo.status`. When bd counts more links than it returns, `FullCard.incomplete_links` names the affected direction, and the dialog says the list may be missing issues instead of presenting the rows as a total. External links are one such case.
+
+`direct_blockers` is read through `src/shared/directBlockers.ts` when an issue's details load and at least one related issue is not closed. An absent value means unknown, never zero:
+
+- `bd blocked --json` lists open, in-progress, blocked and deferred issues with their unresolved direct blockers. An issue with one of those statuses that is not listed counts as zero. bd does not list an issue whose only blocker is an external link, and `bd ready` treats it as ready.
+- An issue held up only by its parent lists that parent as its blocker. bd refuses a blocking link between a child and its parent, so a lone blocker is direct unless it is the parent. When a related issue has a lone blocker, one `bd list` call straight after `bd blocked` reads the current parents, limited with `--id` unless the ID list is too long for a Windows command line.
+- Closed issues are not listed, so their rows show no count.
+- If either call fails or times out, the counts are unknown and the issue still opens.
+
+A result is shared for five seconds after it settles, because the Graph view loads every issue's details in turn. A write, a board load or a repository switch drops it. `scripts/test-shared-integration.js` checks what bd lists against a real database.
+
 ### bd version support
 
 The adapter supports bd 1.2.2 and 1.3.x through one code path. Before every board load, detail load and mutation it runs `bd version --json`, which opens no store, and derives `BdCapabilities` (`src/shared/bdVersion.ts`); every 1.3-only flag is gated on them, and an unknown version gets none. When `.beads/.local_version` names a different bd, the next store-opening command runs as `bd stats --json` with a 10-minute timeout under a progress notification, because the first bd 1.3 open migrates the store; with no readable `.local_version` it gets the same timeout without the notification.

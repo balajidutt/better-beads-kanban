@@ -1,4 +1,4 @@
-import { Comment, DependencyInfo, EnrichedCard, FullCard } from './issueTypes';
+import { Comment, DependencyInfo, EnrichedCard, FullCard, LinkDirection } from './issueTypes';
 
 export function readBoolFromMetadata(issue: Record<string, unknown>, key: string): boolean {
   const metadata = issue.metadata as Record<string, unknown> | undefined;
@@ -117,8 +117,19 @@ export function mapBdListIssuesToEnrichedCards(issuesRaw: unknown[]): EnrichedCa
 function dependencyRef(dep: Record<string, unknown>): DependencyInfo {
   return {
     id: dep.id as string, title: dep.title as string, created_at: dep.created_at as string,
-    created_by: (dep.created_by as string) || 'unknown'
+    created_by: (dep.created_by as string) || 'unknown',
+    ...(typeof dep.status === 'string' && dep.status.length > 0 ? { status: dep.status } : {})
   };
+}
+
+function incompleteLinks(issue: Record<string, unknown>): LinkDirection[] {
+  const counted: Array<[LinkDirection, unknown]> = [
+    ['dependencies', issue.dependency_count], ['dependents', issue.dependent_count]
+  ];
+  return counted.filter(([direction, count]) => {
+    const rows = issue[direction];
+    return typeof count === 'number' && count > (Array.isArray(rows) ? rows.length : 0);
+  }).map(([direction]) => direction);
 }
 
 export function extractParentDependency(issue: Record<string, unknown>): DependencyInfo | undefined {
@@ -158,6 +169,7 @@ export function mapBdShowIssueToFullCard(issue: Record<string, unknown>, issueId
   const children = extractChildrenDependencies(issue);
   const blocks = extractBlocksDependencies(issue);
   const blocked_by = extractBlockedByDependencies(issue);
+  const incomplete_links = incompleteLinks(issue);
   const labels = Array.isArray(issue.labels)
     ? issue.labels.map((label: unknown) => typeof label === 'string' ? label : (label as { label: string }).label) : [];
   const comments: Comment[] = Array.isArray(issue.comments) ? issue.comments.map((c: unknown) => {
@@ -193,6 +205,7 @@ export function mapBdShowIssueToFullCard(issue: Record<string, unknown>, issueId
     await_id: (issue.await_id as string | null) || null,
     timeout_ns: (issue.timeout_ns as number | null) || null,
     waiters: (issue.waiters as string | null) || null,
-    parent, children, blocks, blocked_by, comments
+    parent, children, blocks, blocked_by, comments,
+    ...(incomplete_links.length > 0 ? { incomplete_links } : {})
   };
 }

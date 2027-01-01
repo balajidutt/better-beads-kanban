@@ -15,7 +15,7 @@ async function main() {
   const build = buildSharedTests(false);
   let workspace;
   try {
-    const { BeadsReader, executeBd } = require(path.join(build.output, 'shared/node.js'));
+    const { BeadsReader, applyDirectBlockers, executeBd, readDirectBlockerCounts, relatedIdsNeedingCounts } = require(path.join(build.output, 'shared/node.js'));
     assert.equal(typeof executeBd, 'function', 'Public Node entry must export executeBd');
     workspace = createScratchWorkspace('shared');
     const seed = (...args) => {
@@ -132,7 +132,65 @@ async function main() {
     assert.deepEqual((await related.getIssueFull(closedParent)).children.map(ref => ref.id), [activeChild]);
     assert.deepEqual(relatedCalls, [child, parent, blocker, closedParent].map(id =>
       ['show', '--json', '--include-comments', '--include-dependents', id]));
-    console.log('Shared real-bd integration passed: exact list/show, relationships, closed parent/active child, labels, comments and full text; related reads return comments, children and blocks');
+
+    // What the direct blocker counts rely on: which issues bd blocked lists, and
+    // that an issue held up only by its parent names that parent as its blocker.
+    const grandparent = create('Blocked grandparent', '--type', 'epic');
+    const middle = create('Inherits from grandparent', '--type', 'epic', '--parent', grandparent);
+    const inheriting = create('Inherits from middle', '--parent', middle);
+    const both = create('Inherits and has its own blockers', '--parent', middle);
+    const [openBlocker, startedBlocker, deferredBlocker, closedBlocker] =
+      ['Open', 'Started', 'Deferred', 'Closed'].map(name => create(`${name} blocker`));
+    seed('dep', 'add', grandparent, openBlocker);
+    for (const id of [openBlocker, startedBlocker, deferredBlocker, closedBlocker]) { seed('dep', 'add', both, id); }
+    seed('update', startedBlocker, '--status', 'in_progress');
+    seed('update', deferredBlocker, '--status', 'deferred');
+    seed('close', closedBlocker, '--reason', 'Resolved blocker');
+    const byStatus = {};
+    for (const status of ['in_progress', 'blocked', 'deferred']) {
+      byStatus[status] = create(`Blocked while ${status}`);
+      seed('dep', 'add', byStatus[status], openBlocker);
+      seed('update', byStatus[status], '--status', status);
+    }
+    const unblocked = create('Marked blocked with no blocker');
+    seed('update', unblocked, '--status', 'blocked');
+    const closedWithBlocker = create('Closed with a live blocker');
+    seed('close', closedWithBlocker, '--reason', 'Closed first');
+    seed('dep', 'add', closedWithBlocker, openBlocker);
+
+    const run = args => executeBd(['--sandbox', '--readonly', '--dolt-auto-commit', 'off', ...args], {
+      executable: BD, cwd: workspace.dir, timeoutMs: 30000, jsonPolicy: 'strict'
+    });
+    const blocked = await run(['blocked', '--json']);
+    const blockersOf = id => blocked.find(issue => issue.id === id)?.blocked_by?.slice().sort();
+    assert.deepEqual(blockersOf(grandparent), [openBlocker]);
+    assert.deepEqual(blockersOf(middle), [grandparent], 'an inherited block names the parent');
+    assert.deepEqual(blockersOf(inheriting), [middle], 'a deeper inherited block names the immediate parent');
+    assert.deepEqual(blockersOf(both), [openBlocker, startedBlocker, deferredBlocker].sort(),
+      'unresolved direct blockers only: not the parent, not the closed blocker');
+    for (const [status, id] of Object.entries(byStatus)) { assert.deepEqual(blockersOf(id), [openBlocker], `${status} issues are listed`); }
+    assert.equal(blockersOf(unblocked), undefined, 'a stored blocked status alone is not listed');
+    assert.equal(blockersOf(closedWithBlocker), undefined, 'closed issues are not listed');
+
+    const counted = async id => {
+      const card = await related.getIssueFull(id);
+      applyDirectBlockers(card, await readDirectBlockerCounts(run, relatedIdsNeedingCounts(card)));
+      return card;
+    };
+    const count = (refs, id) => refs.find(ref => ref.id === id).direct_blockers;
+    const middleCard = await counted(middle);
+    assert.equal(middleCard.parent.direct_blockers, 1);
+    assert.equal(count(middleCard.children, inheriting), 0);
+    assert.equal(count(middleCard.children, both), 3);
+    const openBlockerCard = await counted(openBlocker);
+    assert.equal(count(openBlockerCard.blocks, closedWithBlocker), undefined);
+    assert.equal(count(openBlockerCard.blocks, byStatus.deferred), 1);
+    assert.equal(openBlockerCard.blocks.find(ref => ref.id === closedWithBlocker).status, 'closed');
+    assert.equal(openBlockerCard.incomplete_links, undefined);
+    const onePerPair = spawnSync(BD, [...workspace.bdArgs, '--sandbox', 'dep', 'add', inheriting, middle], { ...SPAWN_DEFAULTS, cwd: workspace.dir });
+    assert.notEqual(onePerPair.status, 0, 'bd refuses a blocking link from a child to its parent');
+
+    console.log('Shared real-bd integration passed: exact list/show, relationships, closed parent/active child, labels, comments and full text; related reads return comments, children and blocks; bd blocked supplies direct blocker counts');
   } finally {
     workspace?.destroy();
     build.cleanup();

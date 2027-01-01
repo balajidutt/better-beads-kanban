@@ -16,6 +16,7 @@ import {
   readBoolFromMetadata, mapBdListIssuesToEnrichedCards,
   extractParentDependency, extractChildrenDependencies,
   extractBlocksDependencies, extractBlockedByDependencies,
+  DirectBlockerCounts, applyDirectBlockers, readDirectBlockerCounts, relatedIdsNeedingCounts,
   BdCapabilities, BdVersion, MIN_SUPPORTED_BD_VERSION, capabilitiesFor, compareBdVersions,
   isBelowMinimumBdVersion, mayMigrateOnOpen, parseBdVersion
 } from './shared/node';
@@ -25,6 +26,12 @@ export const STORE_MIGRATION_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** How long a `bd version` result is reused for the same executable and repository. */
 export const BD_VERSION_CACHE_MS = 5000;
+
+/** How long finished blocker counts are shared; the Graph view loads every issue's details in a row. */
+export const BLOCKER_COUNTS_CACHE_MS = 5000;
+
+/** Per command, and shorter than the default because the issue opens only once the counts settle. */
+export const BLOCKER_COUNTS_TIMEOUT_MS = 5000;
 
 /**
  * BeadsAdapter that shells out to the bd CLI for all issue operations.
@@ -54,6 +61,7 @@ export class DaemonBeadsAdapter {
 
   private storeCheckInFlight: Promise<BdCapabilities> | undefined;
   private readyIds: Set<string> | undefined;
+  private blockerCounts: { settledAt?: number; result: Promise<DirectBlockerCounts> } | undefined;
   private readyFailureWarnedFor: string | undefined;
   private lastCapabilities: BdCapabilities | undefined;
   private storeOpenedKey: string | undefined;
@@ -398,6 +406,7 @@ export class DaemonBeadsAdapter {
     this.lastMutationTime = Date.now();
     // Invalidate column data cache on mutation
     this.columnDataCache.clear();
+    this.blockerCounts = undefined;
   }
 
   /**
@@ -571,6 +580,7 @@ export class DaemonBeadsAdapter {
       // has passed, and the list read after it then sees that issue as open.
       const readyIds = await this.readReadyIds();
       const enrichedCards = await reader.getBoardMinimal(limit);
+      this.blockerCounts = undefined;
       if (readyIds) {
         for (const card of enrichedCards) { card.is_ready = card.status === 'open' && readyIds.has(card.id); }
       }
@@ -636,14 +646,44 @@ export class DaemonBeadsAdapter {
       await this.ensureStoreReady();
       this.trackInteraction();
 
+      const root = this.workspaceRoot;
       const fullCard = await new BeadsReader(args => this.execBd(args), { includeRelated: true }).getIssueFull(issueId);
       if (this.readyIds) { fullCard.is_ready = fullCard.status === 'open' && this.readyIds.has(fullCard.id); }
+      await this.addDirectBlockers(fullCard, root);
 
       this.output.appendLine(`[DaemonBeadsAdapter] getIssueFull: Loaded full details for ${issueId}`);
       return fullCard;
     } catch (error) {
       throw new Error(`Failed to get full issue details: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
     }
+  }
+
+  /** Leaves the counts unset, which the dialog shows as Unknown, when they cannot be read or the card's repository is no longer current. */
+  private async addDirectBlockers(card: FullCard, root: string): Promise<void> {
+    const ids = relatedIdsNeedingCounts(card);
+    if (ids.length === 0 || this.workspaceRoot !== root) { return; }
+    try {
+      const counts = await this.readBlockerCounts(ids);
+      if (this.workspaceRoot === root) { applyDirectBlockers(card, counts); }
+    } catch (error) {
+      this.output.appendLine(`[DaemonBeadsAdapter] Direct blocker counts are unknown for ${card.id}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private async readBlockerCounts(ids: string[]): Promise<DirectBlockerCounts> {
+    const shared = this.blockerCounts;
+    if (shared && (shared.settledAt === undefined || Date.now() - shared.settledAt < BLOCKER_COUNTS_CACHE_MS)) {
+      const result = await shared.result;
+      if (result.parentsRead || !ids.some(id => result.counts.get(id) === null)) { return result; }
+    }
+    const entry: NonNullable<typeof this.blockerCounts> = {
+      result: readDirectBlockerCounts(args => this.execBd(args, BLOCKER_COUNTS_TIMEOUT_MS), ids).finally(() => {
+        entry.settledAt = Date.now();
+        this.trackInteraction();
+      })
+    };
+    this.blockerCounts = entry;
+    return entry.result;
   }
 
   /**
@@ -1747,6 +1787,7 @@ export class DaemonBeadsAdapter {
     this.columnDataCache.clear();
     if (rootChanged) {
       this.readyIds = undefined;
+      this.blockerCounts = undefined;
       this.lastCapabilities = undefined;
       this.storeOpenedKey = undefined;
       this.storeCheckInFlight = undefined;

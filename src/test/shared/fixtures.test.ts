@@ -51,13 +51,12 @@ for (const version of RECORDED_BD_VERSIONS) {
       assert.ok(!('defer_until' in byId(cards, ids.parent)));
     });
 
-    test('relationship refs carry only id, title and creation fields', () => {
+    test('relationship refs carry only id, title and creation fields, plus the status bd show returns', () => {
       const cards = mapBdListIssuesToEnrichedCards(listRaw);
       const show = mapBdShowIssueToFullCard(showRaw.find(i => i.id === ids.child) as Record<string, unknown>, ids.child);
-      for (const ref of [byId(cards, ids.child).parent, show.parent]) {
-        assert.ok(ref);
-        assert.deepStrictEqual(Object.keys(ref).sort(), ['created_at', 'created_by', 'id', 'title']);
-      }
+      const keys = ['created_at', 'created_by', 'id', 'title'];
+      assert.deepStrictEqual(Object.keys(byId(cards, ids.child).parent ?? {}).sort(), keys);
+      assert.deepStrictEqual(Object.keys(show.parent ?? {}).sort(), [...keys.slice(0, 3), 'status', 'title']);
     });
 
     test('list output carries no blocker count, so readiness cannot come from list alone', () => {
