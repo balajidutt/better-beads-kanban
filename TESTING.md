@@ -400,7 +400,8 @@ when the host itself is the variable — theme variables, Electron rendering, th
 repo's backlog or another real project's issues. Read the harness's fixture and
 cleanup behavior before startup. `--theme=dark|light|hc-dark|hc-light` on the standalone
 server simulates VS Code's four theme kinds. `--dataset=showcase` on the standalone server
-swaps the two adversarial title fixtures for ordinary screenshot content. Browser
+swaps the two adversarial title fixtures for ordinary screenshot content, and
+`--dataset=structure` loads issues with large, unknown and incomplete relationship lists. Browser
 mock evidence is not proof of actual Extension Host behavior.
 
 ### The standalone server duplicates the dialog markup
@@ -626,6 +627,8 @@ database only within an explicitly approved isolated fixture scope.
    - Add and remove labels.
    - Add and remove parent-child and blocks dependencies.
    - `blocked_by` / `blocks` / `children` render correctly afterwards.
+   - Unlink with the keyboard alone; focus moves to the next Unlink button, and unsaved
+     edits in the dialog are kept.
 
 7. **Comments and markdown**
    - Add a comment containing markdown and a link; confirm it renders and is sanitized.

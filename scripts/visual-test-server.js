@@ -17,9 +17,10 @@
  *   --theme=dark|light|hc-dark|hc-light
  *                       VS Code color theme to simulate (default: dark)
  *   --rebuild           Force rebuild webview bundle before serving
- *   --dataset=test|showcase
+ *   --dataset=test|showcase|structure
  *                       test (default) keeps the adversarial title fixtures;
- *                       showcase replaces them for screenshots
+ *                       showcase replaces them for screenshots;
+ *                       structure loads large and incomplete relationship lists
  *
  * How it works:
  *   1. Optionally rebuilds the webview bundle (npm run build-webview)
@@ -886,7 +887,79 @@ function applyShowcaseTitles(cards) {
   return cards;
 }
 
+/**
+ * --dataset=structure: issues whose detail dialogs exercise the Structure
+ * section. All synthetic. In a relationship ref, `status: null` stands for a
+ * status bd did not report and `direct_blockers: null` for an unknown count;
+ * refs without those keys take both from the mock board.
+ */
+function generateStructureData() {
+  const now = new Date().toISOString();
+  const cards = [];
+  const byId = new Map();
+  function add(id, title, status) {
+    const card = {
+      id, title, status, description: 'Synthetic Structure fixture.', priority: 2, issue_type: 'task',
+      created_at: now, created_by: 'fixture', updated_at: now, closed_at: status === 'closed' ? now : null,
+      close_reason: null, dependency_count: 0, dependent_count: 0, assignee: null, estimated_minutes: null,
+      labels: [], external_ref: null, pinned: false, blocked_by_count: 0, is_ready: status === 'open',
+      parent: null, children: [], blocks: [], blocked_by: []
+    };
+    cards.push(card);
+    byId.set(id, card);
+    return card;
+  }
+  function link(from, field, id, title, status, blockers) {
+    const other = byId.get(id) || add(id, title, status === null ? 'open' : status);
+    const ref = { id, title, status };
+    if (blockers !== undefined) { ref.direct_blockers = blockers; }
+    if (field === 'parent') {
+      from.parent = ref;
+      other.children.push({ id: from.id, title: from.title });
+    } else {
+      from[field].push(ref);
+      if (field === 'children') { other.parent = { id: from.id, title: from.title }; }
+      if (field === 'blocks') { other.blocked_by.push({ id: from.id, title: from.title }); }
+      if (field === 'blocked_by') { other.blocks.push({ id: from.id, title: from.title }); }
+    }
+  }
+  const pad = n => String(n).padStart(2, '0');
+  const longTitle = 'Confirm the integration checklist covers every supported platform, including the ones only the nightly pipeline builds, before anyone schedules the release window';
+
+  const rel33 = add('demo-rel33', 'Prepare the release integration checklist', 'open');
+  link(rel33, 'parent', 'demo-rel33.parent', 'Release planning umbrella', 'closed');
+  link(rel33, 'blocked_by', 'demo-rel33.b01', longTitle, 'open', 2);
+  link(rel33, 'blocked_by', 'demo-rel33.b02', 'Record the rollback steps', 'open', 0);
+  link(rel33, 'blocked_by', 'demo-rel33.b03', 'Agree the support rota', 'open', null);
+  for (let n = 4; n <= 33; n++) { link(rel33, 'blocked_by', 'demo-rel33.b' + pad(n), 'Completed prerequisite ' + pad(n), 'closed'); }
+  link(rel33, 'blocks', 'demo-rel33.downstream.1', 'Announce the release', 'open', 1);
+  link(rel33, 'blocks', 'demo-rel33.downstream.2', 'Draft the announcement', 'closed');
+
+  const kids24 = add('demo-kids24', 'Coordinate the workspace delivery program', 'open');
+  link(kids24, 'parent', 'demo-kids24.parent', 'Closed planning parent', 'closed');
+  link(kids24, 'blocks', 'demo-kids24.downstream.1', 'Review the delivery program', 'open', 1);
+  link(kids24, 'blocks', 'demo-kids24.downstream.2', 'Archive the previous program', 'closed');
+  const kids = [['open', [2, 0, null, 0, 1, 0, 0]], ['in_progress', [1, 0, null, 0]], ['blocked', [0, 2, null]],
+    ['deferred', [0, 0]], ['closed', Array(8).fill(undefined)]];
+  let n = 0;
+  for (const [status, counts] of kids) {
+    for (const count of counts) {
+      n++;
+      const id = n === 1 ? 'demo-custom.delivery.2026.phase-a.child.01' : 'demo-kids24.c' + pad(n);
+      link(kids24, 'children', id, n === 1 ? longTitle : 'Delivery child ' + pad(n), status, count);
+    }
+  }
+
+  const edge = add('demo-edge', 'Unrecognized statuses and links bd did not return', 'open');
+  link(edge, 'children', 'demo-edge.c1', 'Child without a reported status', null, null);
+  link(edge, 'children', 'demo-edge.c2', 'Child with an unrecognized status', 'reviewing', null);
+  link(edge, 'blocked_by', 'demo-edge.b1', 'The one blocker bd returned', 'in_progress', 0);
+  edge.incomplete_links = ['dependencies'];
+  return cards;
+}
+
 function getBoardData() {
+  if (DATASET === 'structure') { return generateStructureData(); }
   var cards = generateMockBoardData();
   return DATASET === 'showcase' ? applyShowcaseTitles(cards) : cards;
 }
@@ -1364,30 +1437,36 @@ function generateHtml() {
 '            <div id="editNotes-preview" class="markdown-body markdown-field-preview hidden"></div>\n' +
 '          </div>\n' +
 '        </div>\n' +
-'        <div class="form-section-bordered">\n' +
-'          <label class="form-label-small section-label">Structure</label>\n' +
-'          <div class="relationship-group">\n' +
-'            <span class="relationship-label">Parent:</span>\n' +
-'            <span id="parentDisplay" class="relationship-value">None</span>\n' +
-'            <span id="removeParent" class="remove-link hidden">(Unlink)</span>\n' +
+'        <div id="structureSection" class="form-section-bordered">\n' +
+'          <h3 class="form-label-small section-label">Structure</h3>\n' +
+'          <p id="structureNotice" class="relationship-notice hidden"></p>\n' +
+'          <div class="relationship-section" role="group" aria-labelledby="parentHeading">\n' +
+'            <h4 id="parentHeading" class="relationship-label">Parent</h4>\n' +
+'            <div id="parentAddRow" class="inline-add-row">\n' +
+'              <input id="newParentId" type="text" placeholder="Parent Issue ID" aria-label="Parent Issue ID" list="issueIdOptions" class="inline-input" />\n' +
+'              <button type="button" id="btnSetParent" class="btn btn-small">Set</button>\n' +
+'            </div>\n' +
+'            <div id="parentRelated"></div>\n' +
 '          </div>\n' +
-'          <div id="parentAddRow" class="inline-add-row">\n' +
-'            <input id="newParentId" type="text" placeholder="Parent Issue ID" list="issueIdOptions" class="inline-input" />\n' +
-'            <button type="button" id="btnSetParent" class="btn btn-small">Set</button>\n' +
+'          <div class="relationship-section" role="group" aria-labelledby="blockedByHeading">\n' +
+'            <h4 id="blockedByHeading" class="relationship-label">Blocked By</h4>\n' +
+'            <div class="inline-add-row">\n' +
+'              <input id="newBlockerId" type="text" placeholder="Blocker Issue ID" aria-label="Blocker Issue ID" list="issueIdOptions" class="inline-input" />\n' +
+'              <button type="button" id="btnAddBlocker" class="btn btn-small">Add</button>\n' +
+'            </div>\n' +
+'            <div id="blockedByRelated"></div>\n' +
 '          </div>\n' +
-'          <div class="relationship-group"><span class="relationship-label">Blocked By:</span></div>\n' +
-'          <ul id="blockedByList" class="relationship-list"></ul>\n' +
-'          <div class="inline-add-row">\n' +
-'            <input id="newBlockerId" type="text" placeholder="Blocker Issue ID" list="issueIdOptions" class="inline-input" />\n' +
-'            <button type="button" id="btnAddBlocker" class="btn btn-small">Add</button>\n' +
+'          <div class="relationship-section" role="group" aria-labelledby="blocksHeading">\n' +
+'            <h4 id="blocksHeading" class="relationship-label">Blocks</h4>\n' +
+'            <div id="blocksRelated"></div>\n' +
 '          </div>\n' +
-'          <div class="relationship-group"><span class="relationship-label">Blocks:</span></div>\n' +
-'          <ul id="blocksList" class="relationship-list"></ul>\n' +
-'          <div class="relationship-group"><span class="relationship-label">Children:</span></div>\n' +
-'          <ul id="childrenList" class="relationship-list"></ul>\n' +
-'          <div class="inline-add-row">\n' +
-'            <input id="newChildId" type="text" placeholder="Child Issue ID" list="issueIdOptions" class="inline-input" />\n' +
-'            <button type="button" id="btnAddChild" class="btn btn-small">Add</button>\n' +
+'          <div class="relationship-section" role="group" aria-labelledby="childrenHeading">\n' +
+'            <h4 id="childrenHeading" class="relationship-label">Children</h4>\n' +
+'            <div class="inline-add-row">\n' +
+'              <input id="newChildId" type="text" placeholder="Child Issue ID" aria-label="Child Issue ID" list="issueIdOptions" class="inline-input" />\n' +
+'              <button type="button" id="btnAddChild" class="btn btn-small">Add</button>\n' +
+'            </div>\n' +
+'            <div id="childrenRelated"></div>\n' +
 '          </div>\n' +
 '        </div>\n' +
 '        <datalist id="issueIdOptions"></datalist>\n' +
@@ -1480,6 +1559,22 @@ function generateHtml() {
 '    }\n' +
 '    function _mockWithoutRef(list, id) {\n' +
 '      return (list || []).filter(function(r) { return r.id !== id; });\n' +
+'    }\n' +
+'    // What issue.getFull adds to a related issue; see generateStructureData for null.\n' +
+'    function _mockRelated(ref) {\n' +
+'      var card = _mockFind(ref.id);\n' +
+'      var status = ref.status !== undefined ? ref.status : (card && card.status);\n' +
+'      var blockers = ref.direct_blockers;\n' +
+'      if (blockers === undefined && card && status !== "closed") {\n' +
+'        blockers = (card.blocked_by || []).filter(function(b) {\n' +
+'          var blocker = _mockFind(b.id);\n' +
+'          return !blocker || blocker.status !== "closed";\n' +
+'        }).length;\n' +
+'      }\n' +
+'      var related = { id: ref.id, title: ref.title };\n' +
+'      if (status) { related.status = status; }\n' +
+'      if (typeof blockers === "number" && status !== "closed") { related.direct_blockers = blockers; }\n' +
+'      return related;\n' +
 '    }\n' +
 '    function _mockRecount(card) {\n' +
 '      card.blocked_by_count = (card.blocked_by || []).length;\n' +
@@ -1617,10 +1712,10 @@ function generateHtml() {
 '                  // empty, which silently made the Graph view untestable here:\n' +
 '                  // renderGraph() builds every edge from this response, so it\n' +
 '                  // always drew zero regardless of the fixture hierarchy.\n' +
-'                  parent: card.parent || null,\n' +
-'                  children: card.children || [],\n' +
-'                  blocks: card.blocks || [],\n' +
-'                  blocked_by: card.blocked_by || [],\n' +
+'                  parent: card.parent ? _mockRelated(card.parent) : null,\n' +
+'                  children: (card.children || []).map(_mockRelated),\n' +
+'                  blocks: (card.blocks || []).map(_mockRelated),\n' +
+'                  blocked_by: (card.blocked_by || []).map(_mockRelated),\n' +
 '                  // Cards seeded without a comments array get the sample\n' +
 '                  // thread; once addComment writes one, that array wins so\n' +
 '                  // the posted comment survives a reopen.\n' +

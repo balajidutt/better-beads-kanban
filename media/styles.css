@@ -1828,6 +1828,11 @@ main {
     margin-bottom: 8px;
 }
 
+h3.section-label {
+    margin-top: 0;
+    font-weight: normal;
+}
+
 .section-label.clickable {
     cursor: pointer;
     user-select: none;
@@ -1903,70 +1908,103 @@ main {
 }
 
 /* Relationship Sections */
-.relationship-group {
-    margin-top: 8px;
-    font-size: 11px;
-    color: var(--muted);
+#structureSection {
+    --related-open: #69e2a0;
+    --related-progress: #6de4f5;
+    --related-blocked: #ff9097;
 }
 
-.relationship-label {
-    margin-right: 4px;
+body.vscode-light #structureSection,
+body.vscode-high-contrast-light #structureSection {
+    --related-open: #146638;
+    --related-progress: #006477;
+    --related-blocked: #a8212b;
 }
 
-.relationship-value {
-    color: var(--vscode-editor-foreground);
+.relationship-section {
+    margin-top: 12px;
+    font-size: 12px;
 }
 
-.relationship-value.none {
-    font-style: italic;
-    color: var(--muted);
+.relationship-section .inline-add-row {
+    margin-bottom: 6px;
 }
 
-.remove-link {
+.relationship-label,
+.relationship-group-heading {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.relationship-group-heading {
+    margin-top: 6px;
+}
+
+summary.relationship-group-heading {
     cursor: pointer;
-    color: var(--error);
-    margin-left: 4px;
-    font-size: 11px;
+    width: fit-content;
 }
 
-.remove-link:hover {
-    text-decoration: underline;
+.relationship-summary {
+    margin: 2px 0 0;
+    color: var(--muted);
+}
+
+.relationship-notice {
+    margin: 4px 0;
+    padding: 4px 8px;
+    border-left: 3px solid var(--vscode-editorWarning-foreground, var(--border));
 }
 
 .relationship-list {
-    margin: 0;
-    padding-left: 16px;
-    font-size: 11px;
-    margin-bottom: 4px;
-    list-style: disc;
-}
-
-.relationship-list:empty::after {
-    content: "None";
-    font-style: italic;
-    color: var(--muted);
-    display: block;
-    margin-left: -16px;
+    margin: 4px 0;
+    padding: 0;
     list-style: none;
 }
 
-.relationship-list li {
-    margin-bottom: 2px;
+.related-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+    padding: 4px 0;
+    border-top: 1px solid var(--border);
+}
+
+.related-issue {
+    flex: 1 1 200px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.related-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.related-blockers {
+    color: var(--muted);
+}
+
+.related-status-open { color: var(--related-open); }
+.related-status-in-progress { color: var(--related-progress); }
+.related-status-blocked { color: var(--related-blocked); }
+.related-status-deferred,
+.related-status-closed { color: var(--muted); }
+
+.unlink-btn {
+    min-height: 24px;
 }
 
 .dep-id {
     font-family: monospace;
     color: var(--vscode-descriptionForeground, var(--muted));
-}
-
-.relationship-list .remove-dep {
-    cursor: pointer;
-    color: var(--error);
-    margin-left: 4px;
-}
-
-.relationship-list .remove-dep:hover {
-    text-decoration: underline;
 }
 
 /* Advanced Metadata Grid */

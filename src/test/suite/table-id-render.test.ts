@@ -7,7 +7,7 @@ import * as path from 'path';
 // matches nothing the reader can search for. board.js is read as source text
 // because these three render sites are string templates with no seam a unit
 // test can call: the table view's ID column, its copy-confirmation toast, and
-// the edit dialog's dependency lists.
+// the edit dialog's related issue rows.
 
 const BOARD_JS_PATH = path.resolve(__dirname, '..', '..', '..', 'src', 'webview', 'board.js');
 
@@ -50,19 +50,14 @@ suite('Table ID rendering regression', () => {
         );
     });
 
-    test('dependency list render uses the full ID, not the last 20 characters', () => {
-        const fnMatch = source.match(
-            /function formatStaticFormDep\(dep\)\s*\{[\s\S]*?\n\}/
-        );
-        assert.ok(fnMatch, 'expected to find formatStaticFormDep');
+    test('related issue rows use the full ID, not the last 20 characters', () => {
+        const fnMatch = source.match(/function renderRelatedRow\(relation, row\)\s*\{[\s\S]*?\n\}/);
+        assert.ok(fnMatch, 'expected to find renderRelatedRow');
         const fn = fnMatch![0];
+        assert.ok(!/\.slice\(/.test(fn), 'related issue rows must not truncate the ID');
         assert.ok(
-            !/\.slice\(-20\)/.test(fn),
-            'dependency render must not truncate via id.slice(-20)'
-        );
-        assert.ok(
-            /<span class="dep-id">\$\{escapeHtml\(id\)\}<\/span>/.test(fn),
-            'dependency render must emit the escaped full ID inside a .dep-id span'
+            /textElement\('span', 'dep-id', row\.id\)/.test(fn),
+            'related issue rows must show the full ID inside a .dep-id span'
         );
     });
 });

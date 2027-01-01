@@ -372,44 +372,44 @@ export function getWebviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri
         </div>
 
         <!-- Relationships Section -->
-        <div class="form-section-bordered">
-          <label class="form-label-small section-label">Structure</label>
-          
+        <div id="structureSection" class="form-section-bordered">
+          <h3 class="form-label-small section-label">Structure</h3>
+          <p id="structureNotice" class="relationship-notice hidden"></p>
+
           <!-- Parent -->
-          <div class="relationship-group">
-            <span class="relationship-label">Parent:</span>
-            <span id="parentDisplay" class="relationship-value">None</span>
-            <span id="removeParent" class="remove-link hidden">(Unlink)</span>
-          </div>
-          <div id="parentAddRow" class="inline-add-row">
-            <input id="newParentId" type="text" placeholder="Parent Issue ID" list="issueIdOptions" class="inline-input" />
-            <button type="button" id="btnSetParent" class="btn btn-small">Set</button>
+          <div class="relationship-section" role="group" aria-labelledby="parentHeading">
+            <h4 id="parentHeading" class="relationship-label">Parent</h4>
+            <div id="parentAddRow" class="inline-add-row">
+              <input id="newParentId" type="text" placeholder="Parent Issue ID" aria-label="Parent Issue ID" list="issueIdOptions" class="inline-input" />
+              <button type="button" id="btnSetParent" class="btn btn-small">Set</button>
+            </div>
+            <div id="parentRelated"></div>
           </div>
 
           <!-- Blocked By -->
-          <div class="relationship-group">
-            <span class="relationship-label">Blocked By:</span>
-          </div>
-          <ul id="blockedByList" class="relationship-list"></ul>
-          <div class="inline-add-row">
-            <input id="newBlockerId" type="text" placeholder="Blocker Issue ID" list="issueIdOptions" class="inline-input" />
-            <button type="button" id="btnAddBlocker" class="btn btn-small">Add</button>
+          <div class="relationship-section" role="group" aria-labelledby="blockedByHeading">
+            <h4 id="blockedByHeading" class="relationship-label">Blocked By</h4>
+            <div class="inline-add-row">
+              <input id="newBlockerId" type="text" placeholder="Blocker Issue ID" aria-label="Blocker Issue ID" list="issueIdOptions" class="inline-input" />
+              <button type="button" id="btnAddBlocker" class="btn btn-small">Add</button>
+            </div>
+            <div id="blockedByRelated"></div>
           </div>
 
           <!-- Blocks -->
-          <div class="relationship-group">
-            <span class="relationship-label">Blocks:</span>
+          <div class="relationship-section" role="group" aria-labelledby="blocksHeading">
+            <h4 id="blocksHeading" class="relationship-label">Blocks</h4>
+            <div id="blocksRelated"></div>
           </div>
-          <ul id="blocksList" class="relationship-list"></ul>
 
           <!-- Children -->
-          <div class="relationship-group">
-            <span class="relationship-label">Children:</span>
-          </div>
-          <ul id="childrenList" class="relationship-list"></ul>
-          <div class="inline-add-row">
-            <input id="newChildId" type="text" placeholder="Child Issue ID" list="issueIdOptions" class="inline-input" />
-            <button type="button" id="btnAddChild" class="btn btn-small">Add</button>
+          <div class="relationship-section" role="group" aria-labelledby="childrenHeading">
+            <h4 id="childrenHeading" class="relationship-label">Children</h4>
+            <div class="inline-add-row">
+              <input id="newChildId" type="text" placeholder="Child Issue ID" aria-label="Child Issue ID" list="issueIdOptions" class="inline-input" />
+              <button type="button" id="btnAddChild" class="btn btn-small">Add</button>
+            </div>
+            <div id="childrenRelated"></div>
           </div>
         </div>
 

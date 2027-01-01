@@ -103,6 +103,7 @@ Issue editing with all metadata fields, dependencies, and comments.
 
 - Create, edit, and update issues
 - Add comments, labels, and dependencies
+- See related issues grouped by relationship, with work that is not closed first, status totals and each issue's direct blockers
 - Markdown support with live preview
 - Rich metadata fields (priority, assignee, estimated time, etc.)
 

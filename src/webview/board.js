@@ -6,6 +6,7 @@ import { GraphView } from './graph-view.js';
 import { buildRelationshipBadges } from './cardRelationships';
 import { assigneeBadge, leaseActionVisibility, leaseTooltip } from './leaseStatus';
 import { installNewIssueShortcut } from './newIssueShortcut';
+import { nextUnlinkIndex, summarizeRelationship } from './structureSummary';
 import {
     nextFilterSelection,
     computeFilterLabel,
@@ -354,6 +355,9 @@ let detailDirty = false;
 let toastHideTimer = null;
 let toastAnnounceTimer = null;
 let openDetailGeneration = 0;
+// The issue whose Structure section is showing, and how to reload it.
+let openStructure = null;
+let linkChanges = 0;
 function markDetailDirty() { detailDirty = true; }
 
 // Snapshot of the edit form as loaded, used both to diff on save and to decide
@@ -3196,6 +3200,7 @@ async function loadFullIssue(issueId) {
     
     try {
         // Request full issue details from extension
+        const linkChangesBefore = linkChanges;
         const response = await postAsync('issue.getFull', { id: issueId }, 'Loading issue details...');
         
         if (response.type === 'issue.full' && response.payload?.card) {
@@ -3203,7 +3208,8 @@ async function loadFullIssue(issueId) {
             
             // Update cache with full card data
             cardCache.set(issueId, fullCard);
-            cardStateLevel.set(issueId, 'full');
+            // Links that changed during the read may be missing from it.
+            cardStateLevel.set(issueId, linkChanges === linkChangesBefore ? 'full' : 'minimal');
             
 
             return fullCard;
@@ -3364,11 +3370,90 @@ function populateStaticEditForm(form, card, isCreateMode) {
     });
 }
 
-// Helper: format dependency for display
-function formatStaticFormDep(dep) {
-    const id = dep.id || '';
-    const title = dep.title || '';
-    return `<span class="dep-id">${escapeHtml(id)}</span>: ${escapeHtml(title)}`;
+// The Structure section's relationships. Blocks has no `unlink`, so its rows are read-only.
+const RELATIONSHIPS = {
+    parent: { container: '#parentRelated', addInput: '#newParentId', links: 'dependencies', unlink: { name: 'parent', type: 'parent-child' } },
+    blocked_by: { container: '#blockedByRelated', addInput: '#newBlockerId', links: 'dependencies', unlink: { name: 'blocker', type: 'blocks' } },
+    blocks: { container: '#blocksRelated', links: 'dependents' },
+    children: { container: '#childrenRelated', addInput: '#newChildId', links: 'dependents', unlink: { name: 'child', type: 'parent-child' } }
+};
+
+function textElement(tag, className, text) {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.textContent = text;
+    return el;
+}
+
+function renderRelatedRow(relation, row) {
+    const item = document.createElement('li');
+    item.className = 'related-row';
+
+    const issue = document.createElement('span');
+    issue.className = 'related-issue';
+    issue.append(textElement('span', 'dep-id', row.id), ' ', textElement('span', 'related-title', row.title));
+
+    const meta = document.createElement('span');
+    meta.className = 'related-meta';
+    const status = document.createElement('span');
+    status.className = `related-status ${row.statusClass}`;
+    const glyph = textElement('span', 'related-glyph', row.glyph);
+    glyph.setAttribute('aria-hidden', 'true');
+    status.append(glyph, ` ${row.statusLabel}`);
+    meta.append(status);
+    if (row.blockersLabel) { meta.append(textElement('span', 'related-blockers', row.blockersLabel)); }
+
+    const { unlink } = RELATIONSHIPS[relation];
+    if (unlink && !readOnly) {
+        const button = textElement('button', 'btn btn-small unlink-btn', 'Unlink');
+        button.type = 'button';
+        button.dataset.relation = relation;
+        button.dataset.id = row.id;
+        button.setAttribute('aria-label', `Unlink ${row.id} as ${unlink.name}`);
+        meta.append(button);
+    }
+    item.append(issue, meta);
+    return item;
+}
+
+// Any cached issue may show a blocker count that a changed link alters, and the
+// dialog that made the change may have closed or moved on to either end since.
+async function linkChanged(id, otherId, unlinked) {
+    cardStateLevel.clear();
+    linkChanges++;
+    if (openStructure && [id, otherId].includes(openStructure.id)) { await openStructure.refresh(unlinked); }
+}
+
+function relatedIssues(card, relation) {
+    return relation === 'parent' ? (card.parent ? [card.parent] : []) : (card[relation] || []);
+}
+
+function renderRelationship(form, card, relation, keepExpanded) {
+    const { container: selector, links } = RELATIONSHIPS[relation];
+    const container = form.querySelector(selector);
+    if (!container) return;
+
+    const closedExpanded = keepExpanded && !!container.querySelector('details[open]');
+    const summary = summarizeRelationship(relatedIssues(card, relation), (card.incomplete_links || []).includes(links));
+    const nodes = [textElement('p', 'relationship-summary', summary.totals)];
+    for (const line of [summary.breakdown, summary.blockers]) {
+        if (line) { nodes.push(textElement('p', 'relationship-summary', line)); }
+    }
+    if (summary.incomplete) { nodes.push(textElement('p', 'relationship-notice', summary.incomplete)); }
+    for (const group of summary.groups) {
+        const list = document.createElement('ul');
+        list.className = 'relationship-list';
+        list.append(...group.rows.map(row => renderRelatedRow(relation, row)));
+        if (group.key === 'closed') {
+            const details = document.createElement('details');
+            details.open = closedExpanded;
+            details.append(textElement('summary', 'relationship-group-heading', group.heading), list);
+            nodes.push(details);
+        } else {
+            nodes.push(textElement('h5', 'relationship-group-heading', group.heading), list);
+        }
+    }
+    container.replaceChildren(...nodes);
 }
 
 function refreshStaticFormLabels(form, card) {
@@ -3387,56 +3472,11 @@ function refreshStaticFormLabels(form, card) {
     container.innerHTML = DOMPurify.sanitize(html, purifyConfig);
 }
 
-function refreshStaticFormRelationships(form, card) {
-    // Parent
-    const parentDisplay = form.querySelector('#parentDisplay');
-    const removeParentBtn = form.querySelector('#removeParent');
-    const parentAddRow = form.querySelector('#parentAddRow');
-    
-    if (parentDisplay) {
-        if (card.parent) {
-            parentDisplay.innerHTML = DOMPurify.sanitize(formatStaticFormDep(card.parent), purifyConfig);
-            parentDisplay.classList.remove('none');
-            if (removeParentBtn) removeParentBtn.classList.remove('hidden');
-            if (parentAddRow) parentAddRow.classList.add('hidden');
-        } else {
-            parentDisplay.textContent = 'None';
-            parentDisplay.classList.add('none');
-            if (removeParentBtn) removeParentBtn.classList.add('hidden');
-            if (parentAddRow) parentAddRow.classList.remove('hidden');
-        }
+function refreshStaticFormRelationships(form, card, keepExpanded = false) {
+    for (const relation of Object.keys(RELATIONSHIPS)) {
+        renderRelationship(form, card, relation, keepExpanded);
     }
-    
-    // Blocked By
-    const blockedByList = form.querySelector('#blockedByList');
-    if (blockedByList) {
-        const blockers = card.blocked_by || [];
-        if (blockers.length === 0) {
-            blockedByList.innerHTML = '';
-        } else {
-            const html = blockers.map(b => `<li>${formatStaticFormDep(b)} <span class="remove-dep remove-blocker" data-id="${escapeHtml(b.id)}">&times;</span></li>`).join('');
-            blockedByList.innerHTML = DOMPurify.sanitize(html, purifyConfig);
-        }
-    }
-    
-    // Blocks
-    const blocksList = form.querySelector('#blocksList');
-    if (blocksList) {
-        const blocks = card.blocks || [];
-        blocksList.innerHTML = blocks.length === 0 ? '' : DOMPurify.sanitize(blocks.map(b => `<li>${formatStaticFormDep(b)}</li>`).join(''), purifyConfig);
-    }
-    
-    // Children
-    const childrenList = form.querySelector('#childrenList');
-    if (childrenList) {
-        const children = card.children || [];
-        if (children.length === 0) {
-            childrenList.innerHTML = '';
-        } else {
-            const html = children.map(c => `<li>${formatStaticFormDep(c)} <span class="remove-dep remove-child" data-id="${escapeHtml(c.id)}">&times;</span></li>`).join('');
-            childrenList.innerHTML = DOMPurify.sanitize(html, purifyConfig);
-        }
-    }
+    form.querySelector('#parentAddRow')?.classList.toggle('hidden', !!card.parent);
 }
 
 function refreshStaticFormComments(form, card) {
@@ -3978,33 +4018,122 @@ async function openDetail(card) {
     // Initialize remove handlers for existing labels
     refreshLabelsDisplay();
 
-    async function refreshRelationshipsFromBoard() {
-        if (!card.id) return;
+    const structureNotice = form.querySelector("#structureNotice");
+    const showStructureNotice = (text) => {
+        structureNotice.textContent = text;
+        structureNotice.classList.toggle("hidden", !text);
+    };
+    showStructureNotice("");
+
+    let relationshipRefreshes = 0;
+    async function refreshRelationshipsFromBoard(unlinked) {
+        if (!card.id || !isCurrentDialog()) return;
+        const thisRefresh = ++relationshipRefreshes;
+        const isLatest = () => isCurrentDialog() && thisRefresh === relationshipRefreshes;
         try {
             // Use issue.getFull to get the complete card with relationships
             const response = await postAsync("issue.getFull", { id: card.id }, "Refreshing relationships...");
+            if (!isLatest()) return;
             const updated = response?.payload?.card;
-            if (updated) {
-                card.parent = updated.parent;
-                card.children = updated.children;
-                card.blocks = updated.blocks;
-                card.blocked_by = updated.blocked_by;
-            }
+            if (!updated) { throw new Error("No issue returned"); }
+            card.parent = updated.parent;
+            card.children = updated.children;
+            card.blocks = updated.blocks;
+            card.blocked_by = updated.blocked_by;
+            card.incomplete_links = updated.incomplete_links;
+            showStructureNotice("");
         } catch (err) {
             console.error("Error refreshing relationships:", err);
+            if (!isLatest()) return;
+            const outOfDate = "These lists may be out of date, because the issue could not be reloaded after the last change.";
+            showStructureNotice(outOfDate);
+            announceToast(outOfDate);
         }
-        refreshStructureSection();
+        refreshStructureSection(unlinked);
     }
 
-    function refreshStructureSection() {
-        refreshStaticFormRelationships(form, card);
+    const visibleUnlinkButtons = (relation) =>
+        [...form.querySelectorAll(`${RELATIONSHIPS[relation].container} .unlink-btn`)]
+            .filter(button => !button.closest("details:not([open])"));
+
+    function refreshStructureSection(unlinked) {
+        const active = document.activeElement;
+        const focusWasOnUnlink = unlinked && form.contains(unlinked.button) && (active === unlinked.button || active === document.body);
+        const focusWasOnParentRow = !!active?.closest("#parentAddRow");
+        const focusedRelation = Object.keys(RELATIONSHIPS)
+            .find(relation => form.querySelector(RELATIONSHIPS[relation].container)?.contains(active));
+        refreshStaticFormRelationships(form, card, true);
         ["#newParentId", "#newBlockerId", "#newChildId"].forEach((sel) => {
             const input = form.querySelector(sel);
             if (input) input.value = "";
         });
-        // Re-rendering the lists drops the .remove-blocker / .remove-child handlers.
-        bindStructureEvents();
+        if (focusWasOnUnlink) {
+            const buttons = visibleUnlinkButtons(unlinked.relation);
+            const next = buttons[nextUnlinkIndex(unlinked.index, buttons.length)];
+            (next ?? form.querySelector(RELATIONSHIPS[unlinked.relation].addInput)).focus();
+        } else if (focusedRelation && active.matches(".unlink-btn")) {
+            // Another issue's Unlink button must not take focus here: the user did not choose it, and Enter acts at once.
+            const same = visibleUnlinkButtons(focusedRelation).find(button => button.dataset.id === active.dataset.id);
+            (same ?? form.querySelector(RELATIONSHIPS[focusedRelation].addInput)).focus({ preventScroll: true });
+        } else if (focusedRelation) {
+            form.querySelector(`${RELATIONSHIPS[focusedRelation].container} summary`)?.focus({ preventScroll: true });
+        } else if (focusWasOnParentRow && card.parent) {
+            form.querySelector("#parentRelated :is(summary, .unlink-btn)")?.focus();
+        }
     }
+
+    let unlinkPending = null;
+    async function unlinkRelated(button) {
+        if (unlinkPending) {
+            if (button !== unlinkPending) { toast("Still unlinking the last issue. Try again in a moment."); }
+            return;
+        }
+        const { relation, id: relatedId } = button.dataset;
+        const { name, type } = RELATIONSHIPS[relation].unlink;
+        const unlinked = { relation, button, index: visibleUnlinkButtons(relation).indexOf(button) };
+        const done = `${name[0].toUpperCase()}${name.slice(1)} unlinked`;
+
+        if (isCreateMode) {
+            if (relation === "parent") {
+                card.parent = null;
+            } else {
+                card[relation] = card[relation].filter(issue => issue.id !== relatedId);
+            }
+            toast(done);
+            refreshStructureSection(unlinked);
+            return;
+        }
+
+        // bd stores a child's link on the child, so the ends swap for children.
+        const ends = relation === "children" ? { id: relatedId, otherId: card.id } : { id: card.id, otherId: relatedId };
+        unlinkPending = button;
+        try {
+            await postAsync("issue.removeDependency", { ...ends, type }, `Unlinking ${name}...`);
+            toast(done);
+            await linkChanged(ends.id, ends.otherId, unlinked);
+        } catch (err) {
+            toast(`Failed to unlink ${name}: ${err.message}`);
+        } finally {
+            unlinkPending = null;
+        }
+    }
+
+    // A new issue's links are only sent on save, so their rows come from the loaded board.
+    const relatedFromBoard = (id) => {
+        const { title, status } = cardCache.get(id) ?? {};
+        return { id, title: title || id, status };
+    };
+
+    const structureSection = form.querySelector("#structureSection");
+    structureSection.onclick = (e) => {
+        const button = e.target.closest(".unlink-btn");
+        if (button) { unlinkRelated(button); }
+    };
+    // Focus moves to the next Unlink button, so a held Enter key would unlink that one too.
+    structureSection.onkeydown = (e) => {
+        if (e.repeat && e.key === "Enter" && e.target.closest(".unlink-btn")) { e.preventDefault(); }
+    };
+    openStructure = isCreateMode ? null : { id: card.id, refresh: refreshRelationshipsFromBoard };
 
     function bindStructureEvents() {
         const btnSetParent = form.querySelector("#btnSetParent");
@@ -4034,7 +4163,7 @@ async function openDetail(card) {
 
                 if (isCreateMode) {
                     // In create mode, store parent locally
-                    card.parent = { id: parentId, title: parentId }; // We'll display just the ID
+                    card.parent = relatedFromBoard(parentId);
                     form.querySelector("#newParentId").value = "";
                     toast("Parent set (will be applied on save)");
                     refreshStructureSection();
@@ -4043,32 +4172,10 @@ async function openDetail(card) {
                     try {
                         await postAsync("issue.addDependency", { id: card.id, otherId: parentId, type: 'parent-child' }, "Adding parent...");
                         toast("Parent set");
-                        await refreshRelationshipsFromBoard();
+                        await linkChanged(card.id, parentId);
                     } catch (err) {
         
                         toast(`Failed to set parent: ${err.message}`);
-                    }
-                }
-            };
-        }
-
-        const removeParentBtn = form.querySelector("#removeParent");
-        if (removeParentBtn) {
-            removeParentBtn.onclick = async (e) => {
-                if (isCreateMode) {
-                    // In create mode, just remove from local object
-                    card.parent = null;
-                    toast("Parent unlinked");
-                    refreshStructureSection();
-                } else {
-                    // In edit mode, call API
-                    try {
-                        await postAsync("issue.removeDependency", { id: card.id, otherId: card.parent.id, type: 'parent-child' }, "Removing parent...");
-                        toast("Parent unlinked");
-                        await refreshRelationshipsFromBoard();
-                    } catch (err) {
-        
-                        toast(`Failed to remove parent: ${err.message}`);
                     }
                 }
             };
@@ -4097,7 +4204,7 @@ async function openDetail(card) {
                     // In create mode, add to local array
                     if (!card.blocked_by) card.blocked_by = [];
                     if (!card.blocked_by.find(b => b.id === blockerId)) {
-                        card.blocked_by.push({ id: blockerId, title: blockerId });
+                        card.blocked_by.push(relatedFromBoard(blockerId));
                         form.querySelector("#newBlockerId").value = "";
                         toast("Blocker added (will be applied on save)");
                         refreshStructureSection();
@@ -4115,7 +4222,7 @@ async function openDetail(card) {
                     try {
                         await postAsync("issue.addDependency", { id: card.id, otherId: blockerId, type: 'blocks' }, "Adding blocker...");
                         toast("Blocker added");
-                        await refreshRelationshipsFromBoard();
+                        await linkChanged(card.id, blockerId);
                     } catch (err) {
         
                         toast(`Failed to add blocker: ${err.message}`);
@@ -4123,29 +4230,6 @@ async function openDetail(card) {
                 }
             };
         }
-
-        form.querySelectorAll(".remove-blocker").forEach(btn => {
-            btn.onclick = async (e) => {
-                const blockerId = e.target.dataset.id;
-                
-                if (isCreateMode) {
-                    // In create mode, remove from local array
-                    card.blocked_by = (card.blocked_by || []).filter(b => b.id !== blockerId);
-                    toast("Blocker removed");
-                    refreshStructureSection();
-                } else {
-                    // In edit mode, call API
-                    try {
-                        await postAsync("issue.removeDependency", { id: card.id, otherId: blockerId, type: 'blocks' }, "Removing blocker...");
-                        toast("Blocker removed");
-                        await refreshRelationshipsFromBoard();
-                    } catch (err) {
-        
-                        toast(`Failed to remove blocker: ${err.message}`);
-                    }
-                }
-            };
-        });
 
         const btnAddChild = form.querySelector("#btnAddChild");
         if (btnAddChild) {
@@ -4170,7 +4254,7 @@ async function openDetail(card) {
                     // In create mode, add to local array
                     if (!card.children) card.children = [];
                     if (!card.children.find(c => c.id === childId)) {
-                        card.children.push({ id: childId, title: childId });
+                        card.children.push(relatedFromBoard(childId));
                         form.querySelector("#newChildId").value = "";
                         toast("Child added (will be applied on save)");
                         refreshStructureSection();
@@ -4189,7 +4273,7 @@ async function openDetail(card) {
                     try {
                         await postAsync("issue.addDependency", { id: childId, otherId: card.id, type: 'parent-child' }, "Adding child...");
                         toast("Child added");
-                        await refreshRelationshipsFromBoard();
+                        await linkChanged(childId, card.id);
                     } catch (err) {
         
                         toast(`Failed to add child: ${err.message}`);
@@ -4197,30 +4281,6 @@ async function openDetail(card) {
                 }
             };
         }
-
-        form.querySelectorAll(".remove-child").forEach(btn => {
-            btn.onclick = async (e) => {
-                const childId = e.target.dataset.id;
-                
-                if (isCreateMode) {
-                    // In create mode, remove from local array
-                    card.children = (card.children || []).filter(c => c.id !== childId);
-                    toast("Child removed");
-                    refreshStructureSection();
-                } else {
-                    // In edit mode, call API
-                    // To remove a child, we remove the parent relationship from the child
-                    try {
-                        await postAsync("issue.removeDependency", { id: childId, otherId: card.id, type: 'parent-child' }, "Removing child...");
-                        toast("Child removed");
-                        await refreshRelationshipsFromBoard();
-                    } catch (err) {
-        
-                        toast(`Failed to remove child: ${err.message}`);
-                    }
-                }
-            };
-        });
     }
 
     bindStructureEvents();
@@ -4289,6 +4349,7 @@ ${card.design || 'None'}
     if (editFormContainer) {
         editFormContainer.scrollTop = 0;
     }
+    if (!isCreateMode && cardStateLevel.get(card.id) !== 'full') { refreshRelationshipsFromBoard(); }
 }
 
 
