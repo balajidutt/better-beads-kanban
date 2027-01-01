@@ -31,6 +31,8 @@ import {
   IssueCreateSchema,
   CommentAddSchema,
   LabelSchema,
+  ChatTextSchema,
+  ClipboardTextSchema,
   DependencySchema,
   SetStatusSchema,
   BoardLoadColumnSchema,
@@ -78,10 +80,6 @@ type ExtMsg =
   | { type: "mutation.ok"; requestId: string; payload?: unknown }
   | { type: "ui.confirm.result"; requestId: string; payload: { confirmed: boolean } }
   | { type: "mutation.error"; requestId: string; error: string; code?: "close_refused" | "status_changed"; payload?: { id: string; retry?: "move" } };
-
-// Size limits for text operations
-const MAX_CHAT_TEXT = 50_000; // 50KB reasonable for chat
-const MAX_CLIPBOARD_TEXT = 100_000; // 100KB for clipboard
 
 // Sanitize error messages to prevent leaking implementation details
 // sanitizeError is now imported from ./sanitizeError
@@ -912,22 +910,24 @@ export function activate(context: vscode.ExtensionContext) {
         }
 
         if (msg.type === "issue.addToChat") {
-          if (!msg.payload.text || msg.payload.text.length > MAX_CHAT_TEXT) {
-            post({ type: "mutation.error", requestId: msg.requestId, error: `Text too large for chat (max ${MAX_CHAT_TEXT} characters)` });
+          const validation = ChatTextSchema.safeParse(msg.payload?.text);
+          if (!validation.success) {
+            post({ type: "mutation.error", requestId: msg.requestId, error: describeValidationError(validation.error) });
             return;
           }
-          vscode.commands.executeCommand("workbench.action.chat.open", { query: msg.payload.text });
+          vscode.commands.executeCommand("workbench.action.chat.open", { query: validation.data });
           post({ type: "mutation.ok", requestId: msg.requestId });
           return;
         }
 
         if (msg.type === "issue.copyToClipboard") {
-            if (!msg.payload.text || msg.payload.text.length > MAX_CLIPBOARD_TEXT) {
-              post({ type: "mutation.error", requestId: msg.requestId, error: `Text too large for clipboard (max ${MAX_CLIPBOARD_TEXT} characters)` });
+            const validation = ClipboardTextSchema.safeParse(msg.payload?.text);
+            if (!validation.success) {
+              post({ type: "mutation.error", requestId: msg.requestId, error: describeValidationError(validation.error) });
               return;
             }
             // Sanitize for CSV injection before copying to clipboard
-            const sanitizedText = sanitizeForCSV(msg.payload.text);
+            const sanitizedText = sanitizeForCSV(validation.data);
             vscode.env.clipboard.writeText(sanitizedText);
             post({ type: "mutation.ok", requestId: msg.requestId });
             vscode.window.showInformationMessage("Issue context copied to clipboard.");

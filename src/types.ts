@@ -249,6 +249,13 @@ export const DependencySchema = z.object({
   type: z.enum(['blocks', 'parent-child']).optional()
 });
 
+const textUpTo = (max: number, destination: string) => z.string()
+  .min(1, `No text for ${destination}`)
+  .max(max, `Text too large for ${destination} (max ${max} characters)`);
+
+export const ChatTextSchema = textUpTo(50_000, 'chat');
+export const ClipboardTextSchema = textUpTo(100_000, 'clipboard');
+
 // Schemas for incremental loading messages
 export const BoardLoadColumnSchema = z.object({
   column: BoardColumnKeySchema,

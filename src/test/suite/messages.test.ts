@@ -1,4 +1,6 @@
 import * as assert from 'assert';
+import * as fs from 'fs';
+import * as path from 'path';
 import {
     IssueUpdateSchema,
     IssueCreateSchema,
@@ -7,6 +9,8 @@ import {
     LabelSchema,
     DependencySchema,
     IssueIdSchema,
+    ChatTextSchema,
+    ClipboardTextSchema,
     UIStateSchema,
     migrateUIState,
     STATUS_ALL_VALUES,
@@ -401,6 +405,42 @@ suite('Message Validation Tests', () => {
         };
         const result = UIStateSchema.safeParse(legacy);
         assert.ok(result.success, 'Payload without tree fields should still pass');
+    });
+});
+
+suite('Chat and clipboard text', () => {
+    for (const [name, schema, max] of [['chat', ChatTextSchema, 50_000], ['clipboard', ClipboardTextSchema, 100_000]] as const) {
+        const reasons = (value: unknown) => {
+            const result = schema.safeParse(value);
+            assert.ok(!result.success);
+            return describeValidationError(result.error);
+        };
+
+        test(`${name} text is accepted up to ${max} characters and refused one over`, () => {
+            assert.ok(schema.safeParse('a').success);
+            assert.ok(schema.safeParse('a'.repeat(max)).success);
+            assert.strictEqual(reasons('a'.repeat(max + 1)), `Text too large for ${name} (max ${max} characters)`);
+        });
+
+        test(`${name} text must be a non-empty string`, () => {
+            assert.strictEqual(reasons(''), `No text for ${name}`);
+            for (const value of [undefined, null, 1, ['text'], { query: 'text' }]) { assert.match(reasons(value), /expected string/); }
+        });
+    }
+
+    test('both handlers use only validated text', () => {
+        const source = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'extension.ts'), 'utf8');
+        for (const [type, schema, use] of [
+            ['issue.addToChat', 'ChatTextSchema', '{ query: validation.data }'],
+            ['issue.copyToClipboard', 'ClipboardTextSchema', 'sanitizeForCSV(validation.data)']
+        ]) {
+            const start = source.indexOf(`if (msg.type === "${type}") {`);
+            const body = source.slice(start, source.indexOf('if (msg.type ===', start + 1));
+            const parse = body.indexOf(`${schema}.safeParse(msg.payload?.text)`);
+            const refusal = body.indexOf('if (!validation.success)', parse);
+            assert.ok(start > 0 && parse > 0 && refusal > parse && body.indexOf(use) > refusal, type);
+            assert.strictEqual(body.match(/msg\.payload/g)?.length, 1, `${type} reads the raw payload only to validate it`);
+        }
     });
 });
 
