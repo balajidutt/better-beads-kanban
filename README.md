@@ -136,7 +136,8 @@ code --uninstall-extension balaji-dutt.beads-kanban-bd-fixes
 
 ## Prerequisites
 
-- **Beads CLI** (`bd`): required for all database operations. Install from [github.com/gastownhall/beads](https://github.com/gastownhall/beads). bd 1.2.2 is the minimum and bd 1.3.1 is recommended. The board warns when bd is older than 1.2.2.
+- **Beads CLI** (`bd`): required for all database operations. Install from [github.com/gastownhall/beads](https://github.com/gastownhall/beads). bd 1.2.2 is the minimum and [bd 1.3.4](https://github.com/gastownhall/beads/releases/tag/v1.3.4) is recommended. The board warns when bd is older than 1.2.2.
+- Stay on bd 1.3 for now. bd 1.4 and 1.5 refuse a database made by an older version until you run `bd migrate schema`, which cannot be undone, and the board has not been tested with them.
 - On bd 1.3 the board also explains close-policy refusals and offers an explicit "Close anyway", makes drags compare-and-set, shows claim leases with Claim, Release and Extend actions, adds the "Beads: Reclaim Stale Claims" command, and can follow the events journal (`beadsKanban.useEventsJournal`, which also needs `bd config set events-journal true`). On 1.2.2 those features are not offered.
 - Upgrade bd on every machine that shares a Beads database at the same time. The first bd 1.3 command to open a 1.2.2 store migrates it, after which bd 1.2.2 refuses that store. The board gives that first open up to 10 minutes and shows a progress notification.
 

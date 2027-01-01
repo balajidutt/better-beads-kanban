@@ -5,6 +5,37 @@ All notable changes to the Beads Kanban extension will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0]
+
+A minor GitHub VSIX release. The detail dialog now groups related issues and shows their status and blockers, Kanban cards show their issue IDs, and messages, controls and Graph text are readable in more themes.
+
+**Stay on bd 1.3 for now.** bd 1.2.2 is still the minimum and [1.3.4](https://github.com/gastownhall/beads/releases/tag/v1.3.4) is recommended. bd 1.4 and 1.5 refuse a database made by an older version until you run `bd migrate schema`, which cannot be undone, and this release has not been tested with them. Moving from 1.2.2 to 1.3 also changes the database for good, so upgrade every machine that shares it at the same time.
+
+### ✨ Added
+
+- **The detail dialog groups related issues.** Parent, Blocked By, Blocks and Children each show status totals, then the issues that are not closed, then a collapsed Closed group. Each row shows the full ID, title and status. Rows that are not closed also show the number of unresolved direct blockers, or Unknown if bd cannot supply it. Unlink is now a button that works from the keyboard. (`bbk-a92`)
+- **Kanban cards show their full issue ID.** Click it to copy. (`bbk-ac3`)
+- **Hovering over an assignee in the table, tree or detail dialog shows the time left on their lease**, or that it has expired. Leases need bd 1.3 or later. (`bbk-8v9`)
+
+### 🐛 Bug Fixes
+
+- **Pop-up messages are readable in light themes.** They now use VS Code's notification colours. (`bbk-526`)
+- **Screen readers announce pop-up messages**, including while the detail dialog is open. (`bbk-xr5`)
+- **Scrollbars, menus and date pickers are light in the high-contrast light theme.** (`bbk-ppn`)
+- **Graph text is readable in dark themes.** It was black or dark grey in every theme and now uses the editor's text colour, over paler status colours. In low-contrast themes such as Solarized it can be fainter than before.
+- **Deferred issues have their own colour in the Graph view**, with a legend entry. They were solid black. (`bbk-17u`)
+- **Titles and labels with double quotes work.** Titles are no longer cut short in the related-issue suggestions, and those labels can be removed. The board also checks text before copying it or sending it to chat, and sanitizes all the HTML it inserts. (`bbk-4mb`)
+
+### 🔧 Internal
+
+- **CI tests against the real bd CLI run on both 1.2.2 and 1.3.4**, and bd's events-journal setting is covered by recorded output. (`bbk-n0y`, `bbk-n22`)
+- **GitHub release notes come from this changelog**, and release and CI checks catch a lockfile version or README badge that does not match `package.json`. (`bbk-1jx`, `bbk-t46`, `bbk-1ui`)
+- **Repository-only OpenCode changes** update role permissions and planning guidance. They are not part of the VSIX. (`bbk-vxe`, `bbk-ksd`, `bbk-jbp`, `bbk-dbp`, `bbk-yyf`, `bbk-43g`)
+
+### 📚 Documentation
+
+- **The README's version badge follows the latest release**, and the testing guide describes correctly what restarts the extension host. (`bbk-x1n`, `bbk-00t`)
+
 ## [2.3.0] - 2026-10-25
 
 A minor GitHub VSIX release adding bd 1.3 claim actions, optional journal-driven refresh and a board-focused new-issue shortcut. bd 1.2.2 remains supported; bd 1.3.1 is recommended. The separate terminal browser is not part of this VSIX, and there is no Marketplace publication.
