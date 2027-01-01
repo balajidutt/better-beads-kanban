@@ -46,8 +46,11 @@ asserts empty mapped arrays and reports that limitation. A second reader with
 --include-dependents` returns the comment, the parent's children and the blocker's
 blocks. Golden unit tests cover supplied comments/dependents.
 
-CI has a dedicated Ubuntu job with a checksum-verified prebuilt bd 1.2.2. The
-original extension OS/Node matrix still runs independently. See
+CI runs these checks in a dedicated Ubuntu job, once each on bd 1.2.2 and 1.3.4.
+`.github/actions/setup-bd` installs the official release and checks it against a
+pinned checksum. To test another version, pin its `linux_amd64` archive checksum
+there and add the version to the `bd` matrix of both jobs in
+`.github/workflows/test.yml`. The extension OS/Node matrix runs independently. See
 [`docs/shared-core.md`](docs/shared-core.md) for the provisional architecture and
 Checkpoint A packaging decision.
 
@@ -135,7 +138,7 @@ npm --prefix terminal run benchmark
 The PTY harness uses Python's standard library and temporary fake CLI fixtures.
 Real integration reuses the scratch-workspace containment helper; missing bd
 fails. Fixture writes are separate from audited runtime commands. The dedicated
-terminal CI job installs a checksum-verified bd 1.2.2 and executes these checks;
+terminal CI job runs these checks once each on bd 1.2.2 and 1.3.4;
 the root extension matrix remains unchanged. The root shared-boundary command
 also checks terminal application imports. Never install native PTY development
 tools on macOS for this project.

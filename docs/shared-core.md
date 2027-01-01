@@ -47,9 +47,9 @@ scratch-workspace helper to pin routing and verify database containment before
 seeding fixtures. List/show assertions use the shared Node entry. CLI writes are
 fixture setup only and target the scratch workspace. Missing bd is a failure.
 
-The dedicated Linux CI job installs the official bd 1.2.2 amd64 release archive,
-verifies the pinned official checksum manifest and then the archive against that
-manifest. The existing OS/Node extension matrix remains separate.
+The dedicated Linux CI job runs on both bd 1.2.2 and 1.3.4. `.github/actions/setup-bd`
+downloads the official amd64 release archive and verifies it against a pinned
+checksum. The existing OS/Node extension matrix remains separate.
 
 ## Checkpoint A packaging decision
 

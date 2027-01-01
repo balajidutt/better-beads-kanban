@@ -1,0 +1,34 @@
+name: Set up bd
+description: Install a checksum-verified official bd release on a Linux x64 runner.
+inputs:
+  version:
+    description: A bd version with a checksum pinned below
+    required: true
+runs:
+  using: composite
+  steps:
+  - name: Install verified bd
+    shell: bash
+    env:
+      VERSION: ${{ inputs.version }}
+    run: |
+      set -euo pipefail
+      case "$VERSION" in
+        1.2.2) SHA256=8140098a51d3b81d5548d1c5e6db1a2d9930e5d141efe2a4bff7d079c4d321e8 ;;
+        1.3.4) SHA256=175c26904bde3ff9168d2282ff6b56f17b17f60c22fa5acb3dacc9fb3465303a ;;
+        *) echo "::error::No checksum is pinned for bd $VERSION"; exit 1 ;;
+      esac
+      BD_DIR="$RUNNER_TEMP/bd-$VERSION"
+      ARCHIVE="beads_${VERSION}_linux_amd64.tar.gz"
+      mkdir -p "$BD_DIR"
+      cd "$BD_DIR"
+      curl --fail --location --retry 3 "https://github.com/gastownhall/beads/releases/download/v$VERSION/$ARCHIVE" -o "$ARCHIVE"
+      printf '%s  %s\n' "$SHA256" "$ARCHIVE" | sha256sum --check --strict
+      tar -xzf "$ARCHIVE"
+      REPORTED=$(./bd version)
+      echo "$REPORTED"
+      case "$REPORTED" in
+        "bd version $VERSION "*) ;;
+        *) echo "::error::Expected bd $VERSION"; exit 1 ;;
+      esac
+      echo "$BD_DIR" >> "$GITHUB_PATH"
