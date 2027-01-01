@@ -72,4 +72,30 @@ suite('Webview presentation', () => {
             assert.match(html, /legend-color-box status-deferred"><\/div>\s*<span class="legend-text">Deferred<\/span>/, name);
         }
     });
+
+    test('every innerHTML assignment is sanitized with purifyConfig', () => {
+        const dir = path.join(root, 'src', 'webview');
+        let assignments = 0;
+        for (const file of fs.readdirSync(dir).filter(name => /\.(js|ts)$/.test(name))) {
+            const source = read('src', 'webview', file);
+            assert.doesNotMatch(source, /outerHTML\s*\+?=|insertAdjacentHTML|document\.write|\[\s*['"`]innerHTML/, file);
+            const found = [...source.matchAll(/\.innerHTML\s*\+?=(?!=)\s*([\s\S]*?);[ \t]*(?:\}|\r?\n)/g)];
+            assert.strictEqual(found.length, source.match(/\.innerHTML\s*\+?=(?!=)/g)?.length ?? 0, `${file}: an assignment could not be read`);
+            assignments += found.length;
+            for (const match of found) {
+                assert.match(match[1], /^DOMPurify\.sanitize\((?:(?!, purifyConfig\))[\s\S])*, purifyConfig\)$/, `${file}: ${match[0].slice(0, 120)}`);
+            }
+        }
+        assert.ok(assignments > 0);
+    });
+
+    test('labels and suggested titles keep their double quotes', () => {
+        const source = read('src', 'webview', 'board.js');
+        assert.deepStrictEqual(source.match(/data-label="[^"]*"/g), ['data-label="${safe(l)}"', 'data-label="${safe(l)}"']);
+        const start = source.indexOf('function refreshStaticFormIssueDatalist(');
+        const body = source.slice(start, source.indexOf('\n}', start));
+        assert.ok(start > 0);
+        assert.match(body, /option\.label = c\.title/);
+        assert.doesNotMatch(body, /innerHTML|<option/);
+    });
 });

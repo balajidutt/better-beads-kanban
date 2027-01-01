@@ -845,6 +845,20 @@ function safeRenderMarkdown(text) {
     return DOMPurify.sanitize(marked.parse(text), purifyConfig);
 }
 
+// Built as elements because purifyConfig allows no SVG.
+function chevronIcon(direction) {
+    const svgElement = (name, attributes) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+        for (const [key, value] of Object.entries(attributes)) { el.setAttribute(key, value); }
+        return el;
+    };
+    const svg = svgElement('svg', {
+        width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2'
+    });
+    svg.append(svgElement('polyline', { points: direction === 'right' ? '9 18 15 12 9 6' : '15 18 9 12 15 6' }));
+    return svg;
+}
+
 // Validate CSS class names to prevent injection attacks
 // Only allows alphanumeric, hyphens, and underscores
 function sanitizeClassName(cls) {
@@ -1188,7 +1202,7 @@ function getCardsByColumn(cards) {
     return byColumn;
 }
 
-// Every view rebuilds through innerHTML, which destroys the element holding the
+// Every view rebuilds its DOM, which destroys the element holding the
 // scroll offset. Restoring has to wait a tick: the replacement element has no
 // scrollHeight until the browser has laid it out, and assigning scrollTop before
 // then silently clamps to 0.
@@ -1348,7 +1362,7 @@ function renderKanban() {
         }
     });
 
-    boardEl.innerHTML = "";
+    boardEl.replaceChildren();
     for (const col of columns) {
         const colWrap = document.createElement("section");
         colWrap.className = "column";
@@ -1362,30 +1376,7 @@ function renderKanban() {
         // Collapse toggle button
         const toggleBtn = document.createElement("button");
         toggleBtn.className = "icon-btn";
-        toggleBtn.innerHTML = collapsedColumns.has(col.key)
-            ? `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentcolor"><path d="M6 12l4-4-4-4"/></svg>` // Right arrow
-            : `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentcolor"><path d="M4 6l4 4 4-4"/></svg>`; // Down arrow (or similar indicating expansion) (Actually left/right might be better for column? Let's use simple chevrons)
-
-        // Better Ref: Expanded = Left/Inward? Collapsed = ...
-        // Let's just use standard: 
-        // Generic "Toggle" icon or:
-        // Expanded: < (collapse)
-        // Collapsed: > (expand)
-
-        // Let's match typical VS Code or side-panel behavior.
-        // When expanded, show "Collapse" (e.g. arrow pointing opposite to content flow or just standard chevron).
-        // Let's use: 
-        // Expanded: SVG for "Contract" (Arrows pointing in?) Or simple "Chevron Left" if it collapses left?
-        // Let's stick to: Chevron Left (<) to collapse, Chevron Right (>) to expand? 
-        // Or simply toggling state icon.
-        if (collapsedColumns.has(col.key)) {
-            // Is collapsed. Show Expand (Right or Open)
-            toggleBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
-        } else {
-            // Is expanded. Show Collapse (Left? or Down?)
-            // Since it collapses horizontally, maybe Left < ?
-            toggleBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>`;
-        }
+        toggleBtn.append(chevronIcon(collapsedColumns.has(col.key) ? 'right' : 'left'));
 
         toggleBtn.onclick = () => {
             if (collapsedColumns.has(col.key)) {
@@ -1596,10 +1587,10 @@ function renderKanban() {
         if (colState && colState.loading) {
             const loadingDiv = document.createElement('div');
             loadingDiv.className = 'column-loading';
-            loadingDiv.innerHTML = `
+            loadingDiv.innerHTML = DOMPurify.sanitize(`
                 <div class="spinner"></div>
                 <span>Loading...</span>
-            `;
+            `, purifyConfig);
             dropZone.appendChild(loadingDiv);
         }
 
@@ -2445,7 +2436,7 @@ function populateGraphSidebar(cards) {
     const issueList = document.getElementById('graphIssueList');
     if (!issueList) return;
 
-    issueList.innerHTML = '';
+    issueList.replaceChildren();
 
     for (const card of cards) {
         const item = document.createElement('div');
@@ -3296,9 +3287,12 @@ function populateStaticEditForm(form, card, isCreateMode) {
     const header = form.querySelector('#editFormHeader');
     if (header) {
         if (isCreateMode) {
-            header.innerHTML = 'Create New Issue';
+            header.textContent = 'Create New Issue';
         } else {
-            header.innerHTML = `Edit Issue <span style="color: var(--muted); font-weight: normal; font-size: 14px;">${escapeHtml(card.id)}</span>`;
+            const id = document.createElement('span');
+            id.textContent = card.id;
+            id.style.cssText = 'color: var(--muted); font-weight: normal; font-size: 14px;';
+            header.replaceChildren('Edit Issue ', id);
         }
     }
     
@@ -3347,7 +3341,7 @@ function populateStaticEditForm(form, card, isCreateMode) {
     const footer = form.querySelector('#editFormFooter');
     if (footer) {
         if (isCreateMode) {
-            footer.innerHTML = '<span>ID: Assigned on create</span><span>Created: Not yet created</span><span>Updated: Not yet created</span>';
+            footer.innerHTML = DOMPurify.sanitize('<span>ID: Assigned on create</span><span>Created: Not yet created</span><span>Updated: Not yet created</span>', purifyConfig);
         } else {
             let html = `<span>ID: ${escapeHtml(card.id)}</span>`;
             html += `<span>Created: ${new Date(card.created_at).toLocaleString()}</span>`;
@@ -3462,12 +3456,12 @@ function refreshStaticFormLabels(form, card) {
     
     const labels = card.labels || [];
     if (labels.length === 0) {
-        container.innerHTML = '<span class="muted-note">None</span>';
+        container.innerHTML = DOMPurify.sanitize('<span class="muted-note">None</span>', purifyConfig);
         return;
     }
     
     const html = labels.map(l => `
-        <span class="label-badge">#${escapeHtml(l)}<span class="remove-label" data-label="${escapeHtml(l)}">&times;</span></span>
+        <span class="label-badge">#${escapeHtml(l)}<span class="remove-label" data-label="${safe(l)}">&times;</span></span>
     `).join('');
     container.innerHTML = DOMPurify.sanitize(html, purifyConfig);
 }
@@ -3485,7 +3479,7 @@ function refreshStaticFormComments(form, card) {
     
     const comments = card.comments || [];
     if (comments.length === 0) {
-        list.innerHTML = '';
+        list.replaceChildren();
         return;
     }
     
@@ -3542,10 +3536,14 @@ function refreshStaticFormIssueDatalist(form, card) {
         if (columnState[col]?.cards) allCards.push(...columnState[col].cards);
     }
     
-    datalist.innerHTML = allCards
+    datalist.replaceChildren(...allCards
         .filter(c => !card.id || c.id !== card.id)
-        .map(c => `<option value="${escapeHtml(c.id)}" label="${escapeHtml(c.title)}"></option>`)
-        .join('');
+        .map(c => {
+            const option = document.createElement('option');
+            option.value = c.id;
+            option.label = c.title || '';
+            return option;
+        }));
 }
 
 async function openDetail(card) {
@@ -3901,7 +3899,7 @@ async function openDetail(card) {
 
         const labels = card.labels || [];
         if (labels.length === 0) {
-            labelsContainer.innerHTML = '<span style="font-size: 11px; font-style: italic; color: var(--muted);">None</span>';
+            labelsContainer.innerHTML = DOMPurify.sanitize('<span style="font-size: 11px; font-style: italic; color: var(--muted);">None</span>', purifyConfig);
             return;
         }
 
@@ -3909,7 +3907,7 @@ async function openDetail(card) {
         const labelsHtml = labels.map(l => `
             <span class="badge" style="background: var(--bg2); padding: 4px 8px; border-radius: 4px; display: flex; align-items: center; gap: 4px;">
                 #${escapeHtml(l)}
-                <span class="remove-label" data-label="${escapeHtml(l)}" style="cursor: pointer; opacity: 0.7;">&times;</span>
+                <span class="remove-label" data-label="${safe(l)}" style="cursor: pointer; opacity: 0.7;">&times;</span>
             </span>
         `).join('');
         labelsContainer.innerHTML = DOMPurify.sanitize(labelsHtml, purifyConfig);
@@ -4323,7 +4321,7 @@ ${card.design || 'None'}
 
             if (!textarea.classList.contains("hidden")) {
                 // Switch to Preview
-                preview.innerHTML = safeRenderMarkdown(textarea.value);
+                preview.innerHTML = DOMPurify.sanitize(safeRenderMarkdown(textarea.value), purifyConfig);
                 textarea.classList.add("hidden");
                 preview.classList.remove("hidden");
                 e.target.textContent = "Edit";
