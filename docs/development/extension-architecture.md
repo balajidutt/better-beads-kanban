@@ -116,7 +116,7 @@ Important fields include opaque `id`, `title`, `description`, `status` (includin
 `direct_blockers` is read through `src/shared/directBlockers.ts` when an issue's details load and at least one related issue is not closed. An absent value means unknown, never zero:
 
 - `bd blocked --json` lists open, in-progress, blocked and deferred issues with their unresolved direct blockers. An issue with one of those statuses that is not listed counts as zero. bd does not list an issue whose only blocker is an external link, and `bd ready` treats it as ready.
-- An issue held up only by its parent lists that parent as its blocker. bd refuses a blocking link between a child and its parent, so a lone blocker is direct unless it is the parent. When a related issue has a lone blocker, one `bd list` call straight after `bd blocked` reads the current parents, limited with `--id` unless the ID list is too long for a Windows command line.
+- An issue held up only by its parent lists that parent as its blocker. bd refuses to let a child be blocked by its parent, so a lone blocker is direct unless it is the parent. When a related issue has a lone blocker, one `bd list` call straight after `bd blocked` reads the current parents, limited with `--id` unless the ID list is too long for a Windows command line.
 - Closed issues are not listed, so their rows show no count.
 - If either call fails or times out, the counts are unknown and the issue still opens.
 

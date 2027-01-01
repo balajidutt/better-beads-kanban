@@ -139,9 +139,10 @@ async function main() {
     const middle = create('Inherits from grandparent', '--type', 'epic', '--parent', grandparent);
     const inheriting = create('Inherits from middle', '--parent', middle);
     const both = create('Inherits and has its own blockers', '--parent', middle);
+    const epicBlocker = create('Epic blocker', '--type', 'epic');
     const [openBlocker, startedBlocker, deferredBlocker, closedBlocker] =
       ['Open', 'Started', 'Deferred', 'Closed'].map(name => create(`${name} blocker`));
-    seed('dep', 'add', grandparent, openBlocker);
+    seed('dep', 'add', grandparent, epicBlocker);
     for (const id of [openBlocker, startedBlocker, deferredBlocker, closedBlocker]) { seed('dep', 'add', both, id); }
     seed('update', startedBlocker, '--status', 'in_progress');
     seed('update', deferredBlocker, '--status', 'deferred');
@@ -163,7 +164,7 @@ async function main() {
     });
     const blocked = await run(['blocked', '--json']);
     const blockersOf = id => blocked.find(issue => issue.id === id)?.blocked_by?.slice().sort();
-    assert.deepEqual(blockersOf(grandparent), [openBlocker]);
+    assert.deepEqual(blockersOf(grandparent), [epicBlocker]);
     assert.deepEqual(blockersOf(middle), [grandparent], 'an inherited block names the parent');
     assert.deepEqual(blockersOf(inheriting), [middle], 'a deeper inherited block names the immediate parent');
     assert.deepEqual(blockersOf(both), [openBlocker, startedBlocker, deferredBlocker].sort(),
@@ -180,6 +181,7 @@ async function main() {
     const count = (refs, id) => refs.find(ref => ref.id === id).direct_blockers;
     const middleCard = await counted(middle);
     assert.equal(middleCard.parent.direct_blockers, 1);
+    assert.equal(count((await counted(grandparent)).children, middle), 0);
     assert.equal(count(middleCard.children, inheriting), 0);
     assert.equal(count(middleCard.children, both), 3);
     const openBlockerCard = await counted(openBlocker);
@@ -187,7 +189,7 @@ async function main() {
     assert.equal(count(openBlockerCard.blocks, byStatus.deferred), 1);
     assert.equal(openBlockerCard.blocks.find(ref => ref.id === closedWithBlocker).status, 'closed');
     assert.equal(openBlockerCard.incomplete_links, undefined);
-    const onePerPair = spawnSync(BD, [...workspace.bdArgs, '--sandbox', 'dep', 'add', inheriting, middle], { ...SPAWN_DEFAULTS, cwd: workspace.dir });
+    const onePerPair = spawnSync(BD, [...workspace.bdArgs, '--sandbox', 'dep', 'add', middle, grandparent], { ...SPAWN_DEFAULTS, cwd: workspace.dir });
     assert.notEqual(onePerPair.status, 0, 'bd refuses a blocking link from a child to its parent');
 
     console.log('Shared real-bd integration passed: exact list/show, relationships, closed parent/active child, labels, comments and full text; related reads return comments, children and blocks; bd blocked supplies direct blocker counts');

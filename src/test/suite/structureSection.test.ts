@@ -23,7 +23,7 @@ suite('Structure section in the detail dialog', () => {
             assert.ok(match, 'Structure section not found');
             return match[0].replace(/<!--[\s\S]*?-->/g, '').replace(/\s+/g, ' ').trim();
         };
-        const harness = read('scripts', 'visual-test-server.js').replace(/\\n' \+\n'/g, '\n');
+        const harness = read('scripts', 'visual-test-server.js').replace(/\\n' \+\r?\n'/g, '\n');
         assert.strictEqual(structure(harness), structure(read('src', 'webview.ts')));
     });
 
