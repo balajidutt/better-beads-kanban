@@ -73,6 +73,14 @@ suite('Webview presentation', () => {
         }
     });
 
+    test('graph node text follows the theme over fills faint enough to read it on', () => {
+        for (const selector of ['.node-title', '.node-id', '.node-type']) {
+            assert.match(rule(graphCss, selector), /fill: var\(--vscode-editor-foreground\);/, selector);
+        }
+        assert.deepStrictEqual(graphCss.match(/fill-opacity: [^;]+;/g), ['fill-opacity: 0.25;']);
+        assert.match(rule(graphCss, '.node-bg'), /fill-opacity: 0\.25;/);
+    });
+
     test('every innerHTML assignment is sanitized with purifyConfig', () => {
         const dir = path.join(root, 'src', 'webview');
         let assignments = 0;

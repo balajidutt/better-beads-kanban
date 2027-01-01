@@ -209,63 +209,58 @@
 /* Node status colors - TRANSLUCENT BACKGROUNDS */
 .node-bg {
   fill: #90A4AE;
-  fill-opacity: 0.7;
+  fill-opacity: 0.25;
   stroke: #607D8B;
 }
 
 .node-bg.status-ready,
 .node-bg.status-open {
   fill: #FFD700;
-  fill-opacity: 0.4;
   stroke: #FFA500;
   stroke-width: 2;
 }
 
 .node-bg.status-in_progress {
   fill: #4CAF50;
-  fill-opacity: 0.4;
   stroke: #388E3C;
   stroke-width: 2;
 }
 
 .node-bg.status-blocked {
   fill: #F44336;
-  fill-opacity: 0.4;
   stroke: #D32F2F;
   stroke-width: 2;
 }
 
 .node-bg.status-deferred {
   fill: #B39DDB;
-  fill-opacity: 0.7;
   stroke: #7E57C2;
   stroke-width: 2;
 }
 
 .node-bg.status-closed {
   fill: #9E9E9E;
-  fill-opacity: 0.3;
   stroke: #757575;
   stroke-width: 2;
 }
 
-/* Node text - adjust for colored backgrounds */
+/* Node text stays readable only while the fills above are this faint. */
 .node-title {
-  fill: #000000;
+  fill: var(--vscode-editor-foreground);
   font-size: 13px;
   font-weight: 600;
   pointer-events: none;
 }
 
 .node-id {
-  fill: #333333;
+  fill: var(--vscode-editor-foreground);
   font-size: 10px;
   font-family: var(--vscode-editor-font-family);
   pointer-events: none;
 }
 
 .node-type {
-  fill: #333333;
+  fill: var(--vscode-editor-foreground);
   font-size: 10px;
   font-style: italic;
   pointer-events: none;
