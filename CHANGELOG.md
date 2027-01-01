@@ -25,6 +25,7 @@ A minor GitHub VSIX release. The detail dialog now groups related issues and sho
 - **Graph text is readable in dark themes.** It was black or dark grey in every theme and now uses the editor's text colour, over paler status colours. In low-contrast themes such as Solarized it can be fainter than before.
 - **Deferred issues have their own colour in the Graph view**, with a legend entry. They were solid black. (`bbk-17u`)
 - **Titles and labels with double quotes work.** Titles are no longer cut short in the related-issue suggestions, and those labels can be removed. The board also checks text before copying it or sending it to chat, and sanitizes all the HTML it inserts. (`bbk-4mb`)
+- **Copied text is no longer altered.** Copying an issue's details keeps the line breaks, and copied issue IDs no longer have quotation marks around them. (`bbk-zh1`)
 
 ### 🔧 Internal
 

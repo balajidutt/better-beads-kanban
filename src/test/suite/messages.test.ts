@@ -432,7 +432,7 @@ suite('Chat and clipboard text', () => {
         const source = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'extension.ts'), 'utf8');
         for (const [type, schema, use] of [
             ['issue.addToChat', 'ChatTextSchema', '{ query: validation.data }'],
-            ['issue.copyToClipboard', 'ClipboardTextSchema', 'sanitizeForCSV(validation.data)']
+            ['issue.copyToClipboard', 'ClipboardTextSchema', 'vscode.env.clipboard.writeText(validation.data)']
         ]) {
             const start = source.indexOf(`if (msg.type === "${type}") {`);
             const body = source.slice(start, source.indexOf('if (msg.type ===', start + 1));

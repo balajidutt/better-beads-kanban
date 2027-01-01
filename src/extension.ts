@@ -85,45 +85,6 @@ type ExtMsg =
 // sanitizeError is now imported from ./sanitizeError
 
 /**
- * Sanitizes text for CSV injection attacks.
- * Uses OWASP-recommended double-quote escaping: https://owasp.org/www-community/attacks/CSV_Injection
- *
- * Defense layers:
- * 1. Strip control characters (prevents tab-prefixed formulas)
- * 2. Prefix dangerous start characters with single quote (defense-in-depth)
- * 3. Wrap entire field in double quotes with proper CSV escaping (standard approach)
- *
- * @param text - The text to sanitize
- * @returns Sanitized text safe for clipboard/CSV
- */
-function sanitizeForCSV(text: string): string {
-  if (!text || text.length === 0) {
-    return '""'; // Empty cells should still be quoted
-  }
-
-  // Replace control characters (including tabs, newlines, null bytes) with spaces
-  // This prevents cell splitting and tab-prefixed formula injection
-  // eslint-disable-next-line no-control-regex
-  let sanitized = text.replace(/[\x00-\x1F\x7F]/g, ' ');
-
-  // Check for formula-triggering characters at start: =, +, -, @, |, whitespace
-  // Note: Pipe (|) is used in some CSV injection techniques
-  const dangerousStart = /^[\s=+\-@|]/;
-
-  if (dangerousStart.test(sanitized)) {
-    // Prefix with single quote as an additional defense layer
-    sanitized = "'" + sanitized;
-  }
-
-  // Standard CSV escaping: wrap in double quotes and escape internal quotes by doubling them
-  // This is the OWASP-recommended approach and universally supported by CSV parsers
-  sanitized = sanitized.replace(/"/g, '""');
-  sanitized = '"' + sanitized + '"';
-
-  return sanitized;
-}
-
-/**
  * Validates markdown content in all cards before sending to webview.
  * Logs warnings for suspicious content but does not block sending.
  * This is a defense-in-depth measure - webview still uses DOMPurify.
@@ -926,9 +887,7 @@ export function activate(context: vscode.ExtensionContext) {
               post({ type: "mutation.error", requestId: msg.requestId, error: describeValidationError(validation.error) });
               return;
             }
-            // Sanitize for CSV injection before copying to clipboard
-            const sanitizedText = sanitizeForCSV(validation.data);
-            vscode.env.clipboard.writeText(sanitizedText);
+            vscode.env.clipboard.writeText(validation.data);
             post({ type: "mutation.ok", requestId: msg.requestId });
             vscode.window.showInformationMessage("Issue context copied to clipboard.");
             return;
